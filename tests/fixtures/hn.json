@@ -1,0 +1,5 @@
+{"hits":[
+ {"objectID":"111","title":"A Great Paper (arXiv)","url":"https://arxiv.org/pdf/2612.01234v2.pdf","points":400,"num_comments":150,"created_at_i":1796536000},
+ {"objectID":"222","title":"Introducing Model X","url":"https://lab.example.com/blog/model-x?utm_source=hn","points":900,"num_comments":500,"created_at_i":1796536000},
+ {"objectID":"333","title":"Show HN: My DuckDB extension","url":"https://github.com/someone/duck-ext","points":150,"num_comments":40,"created_at_i":1796536000}
+]}

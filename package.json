@@ -1,0 +1,27 @@
+{
+  "name": "data-ai-weekly",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Weekly Data & AI digest pipeline: collect sources, compile a script, narrate, render and publish a YouTube video.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "collect": "tsx src/cli/collect.ts",
+    "check-sources": "tsx src/cli/check-sources.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "fast-xml-parser": "^5.12.1",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

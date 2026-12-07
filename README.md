@@ -1,0 +1,62 @@
+# Data & AI Weekly
+
+Automation for a weekly English-language YouTube show that summarizes the most
+important Data & AI papers, blog posts and news of the week, with transparent
+references and short explanations of the terms that come up.
+
+## Pipeline
+
+| Phase | Step | Status |
+|---|---|---|
+| 0 | Project skeleton, data schema, config | ✅ |
+| 1 | Collect and rank the week's sources | ✅ |
+| 2 | Understand sources, pick stories, write a 9–10 min script with references and term notes | ⏳ |
+| 3 | Narration with a cloned voice, subtitles | ⏳ |
+| 4 | Video rendering | ⏳ |
+| 5 | YouTube upload (private first, published after review) | ⏳ |
+| 6 | Weekly schedule with a human approval step | ⏳ |
+
+## Phase 1: collecting sources
+
+Sources live in [`config/sources.yaml`](config/sources.yaml): papers
+(Hugging Face Daily Papers, arXiv), newsletters and independent blogs, AI lab
+blogs, data engineering blogs, and community signal (Hacker News, r/MachineLearning).
+
+```bash
+npm install
+npm run check-sources          # is every source reachable and fresh?
+npm run collect                # last 7 days → data/weeks/<YYYY-Www>/
+npm run collect -- --until 2026-12-07 --only openai,anthropic --no-verify
+```
+
+Output per week:
+
+- `sources.json`: every item found in the window, ranked, validated with zod
+  (`src/lib/schema.ts`). Items marked `shortlisted` go to the script step.
+- `report.md`: readable top list, per-category shortlist, source health, dropped items.
+
+How it works:
+
+1. **Fetch.** Each source has a `kind`: `rss`, `html-index` (sites without a
+   feed: open the newest article pages and read their date), `arxiv`,
+   `hf-papers`, `hackernews`, `reddit`. A failing source is reported, never fatal.
+2. **Window.** Only items published in the last 7 days are kept.
+3. **Merge.** Duplicates are merged by canonical URL (tracking params removed;
+   arXiv / HF Papers / alphaXiv links collapse to the arXiv id) or identical title.
+   HN and Reddit posts mostly contribute their points to the original article.
+4. **Score.** Source weight + HF upvotes + HN points/comments + Reddit score +
+   number of sources that picked the item up (`src/collect/rank.ts`).
+5. **Shortlist + link check.** Best 60 overall plus best 12 per category; each
+   link is checked. Broken links are dropped; links that block bots are flagged.
+
+The editorial call (importance and practical value over hype) is made in Phase 2.
+
+## Development
+
+```bash
+npm test         # vitest, offline fixtures
+npm run typecheck
+```
+
+GitHub Actions: `CI` runs tests on every push; `Collect sources` can be run
+manually and publishes the report in the job summary plus the JSON as an artifact.

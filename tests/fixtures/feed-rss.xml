@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel><title>Example Newsletter</title>
+<item><title>Scaling laws &amp; data quality</title><link>https://example.substack.com/p/scaling-laws?utm_source=rss</link>
+<pubDate>Thu, 03 Dec 2026 10:00:00 GMT</pubDate><dc:creator>Jane Doe</dc:creator>
+<description><![CDATA[<p>Why <b>data quality</b> beats size.</p>]]></description></item>
+<item><title>Old post</title><link>https://example.substack.com/p/old</link><pubDate>Mon, 02 Nov 2026 10:00:00 GMT</pubDate></item>
+<item><title>Reading arXiv 2612.01234</title><link>https://example.substack.com/p/paper-notes</link><pubDate>Fri, 04 Dec 2026 08:00:00 GMT</pubDate>
+<description>Notes on https://arxiv.org/abs/2612.01234</description></item>
+</channel></rss>

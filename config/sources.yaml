@@ -1,0 +1,293 @@
+# Sources scanned every week.
+#
+# kind:
+#   rss         RSS / Atom feed
+#   html-index  no feed: read the index page, open the newest article links
+#               (linkPattern / excludePattern are regexes on absolute URLs)
+#   arxiv       arXiv API, per category
+#   hf-papers   Hugging Face Daily Papers (upvotes = signal)
+#   hackernews  Hacker News via Algolia search (points = signal)
+#   reddit      subreddit top-of-week JSON (score = signal)
+#
+# weight: source authority (1 = normal). Community signals and being picked up
+# by several sources lift an item on top of this. Rules carried over from the
+# existing weekly brief: last 7 days only, verified links only, importance and
+# practical value over hype (the final call is made in the script step).
+
+window:
+  days: 7
+
+shortlist:
+  overall: 60
+  perCategory: 12
+
+sources:
+  # ── 1. Papers ────────────────────────────────────────────────────────────
+  - id: hf-daily-papers
+    name: Hugging Face Daily Papers
+    category: papers
+    kind: hf-papers
+    url: https://huggingface.co/api/daily_papers
+    weight: 0.8
+
+  - id: arxiv
+    name: arXiv
+    category: papers
+    kind: arxiv
+    url: https://export.arxiv.org/api/query
+    categories: [cs.LG, cs.CL, cs.AI, cs.DB]
+    maxArticles: 100
+    weight: 0.2
+    notes: High volume; papers rise only with HF / HN / Reddit attention.
+
+  - id: alphaxiv
+    name: alphaXiv
+    category: papers
+    kind: html-index
+    url: https://www.alphaxiv.org/
+    linkPattern: 'alphaxiv\.org/(abs|overview)/\d{4}\.\d{4,5}'
+    enabled: false
+    notes: >-
+      Trending page is rendered client-side, so there is nothing to read
+      without a browser. alphaXiv / arXiv links that reach HN or Reddit are
+      still merged into the paper they point to.
+
+  # Conference news (NeurIPS, ICML, ICLR, ACL, VLDB, SIGMOD) has no common
+  # feed; it is picked up through the Hacker News queries below.
+
+  # ── 2. Newsletters & independent blogs ───────────────────────────────────
+  - id: the-batch
+    name: The Batch (DeepLearning.AI)
+    category: newsletters
+    kind: html-index
+    url: https://www.deeplearning.ai/the-batch/
+    linkPattern: 'deeplearning\.ai/the-batch/issue-\d+'
+    maxArticles: 4
+    weight: 1.3
+
+  - id: import-ai
+    name: Import AI (Jack Clark)
+    category: newsletters
+    kind: rss
+    url: https://importai.substack.com/feed
+    weight: 1.3
+
+  - id: interconnects
+    name: Interconnects (Nathan Lambert)
+    category: newsletters
+    kind: rss
+    url: https://www.interconnects.ai/feed
+    weight: 1.3
+
+  - id: ahead-of-ai
+    name: Ahead of AI (Sebastian Raschka)
+    category: newsletters
+    kind: rss
+    url: https://magazine.sebastianraschka.com/feed
+    weight: 1.3
+
+  - id: latent-space
+    name: Latent Space
+    category: newsletters
+    kind: rss
+    url: https://www.latent.space/feed
+    weight: 1.2
+
+  - id: simon-willison
+    name: Simon Willison
+    category: newsletters
+    kind: rss
+    url: https://simonwillison.net/atom/entries/
+    weight: 1.2
+    notes: Long-form entries only (the "everything" feed also has short links).
+
+  - id: eugene-yan
+    name: Eugene Yan
+    category: newsletters
+    kind: rss
+    url: https://eugeneyan.com/rss/
+    weight: 1.2
+
+  - id: chip-huyen
+    name: Chip Huyen
+    category: newsletters
+    kind: rss
+    url: https://huyenchip.com/feed.xml
+    weight: 1.2
+
+  # ── 3. AI lab blogs ──────────────────────────────────────────────────────
+  - id: anthropic
+    name: Anthropic
+    category: labs
+    kind: html-index
+    url: https://www.anthropic.com/news
+    linkPattern: 'anthropic\.com/news/[a-z0-9-]+$'
+    excludePattern: '/news/(announcements|features|policy|product|research|societal-impacts|economic-research|security)$'
+    weight: 1.6
+
+  - id: openai
+    name: OpenAI
+    category: labs
+    kind: rss
+    url: https://openai.com/news/rss.xml
+    weight: 1.6
+
+  - id: google-deepmind
+    name: Google DeepMind
+    category: labs
+    kind: rss
+    url: https://deepmind.google/blog/rss.xml
+    weight: 1.6
+
+  - id: meta-ai
+    name: Meta AI
+    category: labs
+    kind: html-index
+    url: https://ai.meta.com/blog/
+    linkPattern: 'ai\.meta\.com/blog/[a-z0-9-]+/?$'
+    weight: 1.5
+
+  - id: mistral
+    name: Mistral AI
+    category: labs
+    kind: html-index
+    url: https://mistral.ai/news
+    linkPattern: 'mistral\.ai/news/[a-z0-9-]+/?$'
+    weight: 1.4
+
+  # ── 4. Data engineering ──────────────────────────────────────────────────
+  - id: data-engineering-weekly
+    name: Data Engineering Weekly
+    category: data-engineering
+    kind: rss
+    url: https://www.dataengineeringweekly.com/feed
+    weight: 1.3
+
+  - id: databricks
+    name: Databricks
+    category: data-engineering
+    kind: rss
+    url: https://www.databricks.com/feed
+    weight: 0.9
+    notes: Vendor blog, lots of product marketing, so weighted below 1.
+
+  - id: snowflake
+    name: Snowflake
+    category: data-engineering
+    kind: html-index
+    url: https://www.snowflake.com/en/blog/
+    linkPattern: 'snowflake\.com/en/blog/[a-z0-9-]+/?$'
+    excludePattern: '/blog/(categories|authors?|tags?)/'
+    weight: 0.9
+
+  - id: dbt
+    name: dbt Labs
+    category: data-engineering
+    kind: html-index
+    url: https://www.getdbt.com/blog
+    linkPattern: 'getdbt\.com/blog/[a-z0-9-]+/?$'
+    excludePattern: '/blog/(category|tag|authors?)/'
+    weight: 1.0
+
+  - id: apache-spark
+    name: Apache Spark
+    category: data-engineering
+    kind: html-index
+    url: https://spark.apache.org/news/
+    linkPattern: 'spark\.apache\.org/news/[a-z0-9-]+\.html$'
+    maxArticles: 6
+    weight: 1.1
+
+  - id: apache-iceberg
+    name: Apache Iceberg releases
+    category: data-engineering
+    kind: rss
+    url: https://github.com/apache/iceberg/releases.atom
+    weight: 1.1
+
+  - id: apache-kafka
+    name: Apache Kafka
+    category: data-engineering
+    kind: html-index
+    url: https://kafka.apache.org/blog
+    linkPattern: 'kafka\.apache\.org/blog/[a-z0-9-]+'
+    maxArticles: 6
+    weight: 1.1
+
+  - id: apache-flink
+    name: Apache Flink
+    category: data-engineering
+    kind: rss
+    url: https://flink.apache.org/posts/index.xml
+    weight: 1.1
+
+  - id: netflix-tech
+    name: Netflix Tech Blog
+    category: data-engineering
+    kind: rss
+    url: https://netflixtechblog.com/feed
+    weight: 1.1
+
+  - id: uber-engineering
+    name: Uber Engineering
+    category: data-engineering
+    kind: html-index
+    url: https://www.uber.com/en-US/blog/engineering/
+    linkPattern: 'uber\.com/[a-zA-Z-]+/blog/[a-z0-9-]+/?$'
+    excludePattern: '/blog/(engineering|data|ai|backend|mobile|web|infrastructure|security|uberai|culture|research)/?$'
+    weight: 1.1
+
+  - id: airbnb-engineering
+    name: Airbnb Engineering
+    category: data-engineering
+    kind: rss
+    url: https://medium.com/feed/airbnb-engineering
+    weight: 1.1
+
+  - id: linkedin-engineering
+    name: LinkedIn Engineering
+    category: data-engineering
+    kind: html-index
+    url: https://www.linkedin.com/blog/engineering
+    linkPattern: 'linkedin\.com/blog/engineering/[a-z0-9-]+/[a-z0-9-]+'
+    weight: 1.1
+
+  # ── 5. Community signal ──────────────────────────────────────────────────
+  - id: hacker-news
+    name: Hacker News
+    category: community
+    kind: hackernews
+    url: https://hn.algolia.com/api/v1/search
+    minPoints: 80
+    weight: 0.5
+    queries:
+      - AI
+      - LLM
+      - machine learning
+      - GPT
+      - Claude
+      - Gemini
+      - Llama
+      - transformer
+      - arxiv
+      - data engineering
+      - database
+      - Postgres
+      - Spark
+      - Kafka
+      - Iceberg
+      - Flink
+      - DuckDB
+      - NeurIPS
+      - ICML
+      - ICLR
+      - VLDB
+      - SIGMOD
+
+  - id: reddit-ml
+    name: r/MachineLearning
+    category: community
+    kind: reddit
+    url: https://www.reddit.com/r/MachineLearning/top.json
+    minPoints: 50
+    weight: 0.5
