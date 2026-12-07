@@ -12,7 +12,7 @@ references and short explanations of the terms that come up.
 | 1 | Collect and rank the week's sources | ✅ |
 | 2a | Editorial: Claude adds missed stories (web search), screens every candidate, picks the episode | ✅ |
 | 2b | Write a 9–10 min script with references and term notes | ✅ |
-| 3 | Narration with a cloned voice, subtitles | ⏳ |
+| 3 | Narration with a cloned voice (Fish Audio), subtitles | ✅ |
 | 4 | Video rendering | ⏳ |
 | 5 | YouTube upload (private first, published after review) | ⏳ |
 | 6 | Weekly schedule with a human approval step | ⏳ |
@@ -93,6 +93,19 @@ length or story coverage is off.
 
 GitHub Actions: `Write script` takes the run ID of a `Weekly sources and
 editorial` run and reuses its output, so nothing is collected or selected again.
+
+## Phase 3: narration (Fish Audio)
+
+`npm run narrate` voices every script segment with your cloned voice on
+[Fish Audio](https://fish.audio), using the timestamped TTS endpoint so
+subtitles follow the real word timings. Segments are joined with 0.6 s
+pauses into `audio/narration.mp3`, with `narration.srt` (≤2 lines of 42
+characters, ≤6 s per cue) and `timing.json` (each segment's start and end,
+used for the video and YouTube chapters).
+
+Setup: create an API key at fish.audio and save it as the repository secret
+`FISH_API_KEY`. The voice is looked up by title (`data-ai-weekly` by
+default). GitHub Actions: `Narrate` takes the run ID of a `Write script` run.
 
 ## Development
 

@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "editorial": "tsx src/cli/editorial.ts",
-    "script": "tsx src/cli/script.ts"
+    "script": "tsx src/cli/script.ts",
+    "narrate": "tsx src/cli/narrate.ts"
   },
   "dependencies": {
     "fast-xml-parser": "^5.12.1",

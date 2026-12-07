@@ -1,0 +1,38 @@
+import { readdir, readFile } from "node:fs/promises";
+import { parseArgs } from "node:util";
+import { Script } from "../script/schema.js";
+import { FishAudio, resolveVoiceId } from "../voice/fishAudio.js";
+import { narrate } from "../voice/narrate.js";
+
+const { values } = parseArgs({
+  options: {
+    week: { type: "string" },
+    data: { type: "string", default: "data/weeks" },
+    voice: { type: "string", default: process.env.FISH_VOICE ?? "data-ai-weekly" },
+    model: { type: "string", default: process.env.FISH_MODEL ?? "s3-pro" },
+    speed: { type: "string", default: "1" },
+  },
+});
+
+const apiKey = process.env.FISH_API_KEY?.trim();
+if (!apiKey) throw new Error("FISH_API_KEY is not set");
+const week = values.week ?? (await readdir(values.data)).filter((d) => /^\d{4}-W\d{2}$/.test(d)).sort().at(-1);
+if (!week) throw new Error(`No week in ${values.data}`);
+const dir = `${values.data}/${week}`;
+const script = Script.parse(JSON.parse(await readFile(`${dir}/script.json`, "utf8")));
+
+const voiceId = await resolveVoiceId(apiKey, values.voice);
+console.log(`Voice "${values.voice}" → ${voiceId} (model ${values.model})`);
+const timing = await narrate({
+  script,
+  tts: new FishAudio({ apiKey, voiceId, model: values.model, speed: Number(values.speed) }),
+  outDir: `${dir}/audio`,
+  log: (m) => console.log(m),
+});
+
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+console.log(`\nNarration: ${mmss(timing.duration)} (${timing.segments.filter((s) => s.timestamps === "estimated").length} segment(s) with estimated word times)`);
+for (const s of timing.segments) console.log(`  ${mmss(s.start)}  ${s.heading}`);
+if (timing.duration < 540 || timing.duration > 600) {
+  console.log(`::warning::Narration is ${mmss(timing.duration)}; the target is 9:00-10:00. Adjust --speed or the script's words-per-minute.`);
+}

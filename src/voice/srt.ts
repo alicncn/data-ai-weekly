@@ -1,0 +1,77 @@
+import type { TimedWord } from "./types.js";
+
+export interface Cue {
+  start: number;
+  end: number;
+  text: string;
+}
+
+const MAX_LINE = 42;
+const MAX_CUE_SECONDS = 6;
+
+/**
+ * Group timed words into subtitle cues: at most two lines of 42 characters,
+ * at most 6 seconds, preferring to break after sentence punctuation.
+ */
+export function wordsToCues(words: TimedWord[]): Cue[] {
+  const cues: Cue[] = [];
+  let cur: TimedWord[] = [];
+  const flush = () => {
+    if (!cur.length) return;
+    cues.push({ start: cur[0]!.start, end: cur.at(-1)!.end, text: cur.map((w) => w.text).join(" ") });
+    cur = [];
+  };
+  for (const w of words) {
+    const text = [...cur.map((x) => x.text), w.text].join(" ");
+    if (cur.length && (text.length > MAX_LINE * 2 || w.end - cur[0]!.start > MAX_CUE_SECONDS)) flush();
+    cur.push(w);
+    const len = cur.map((x) => x.text).join(" ").length;
+    if (/[.?!]["')\]]?$/.test(w.text) && len > 20) flush();
+  }
+  flush();
+  return cues.map((c) => ({ ...c, text: wrap(c.text) }));
+}
+
+/** Split a cue into two balanced lines when it is longer than one line. */
+export function wrap(text: string): string {
+  if (text.length <= MAX_LINE) return text;
+  const words = text.split(" ");
+  let best = 1;
+  let bestDiff = Infinity;
+  for (let i = 1; i < words.length; i++) {
+    const a = words.slice(0, i).join(" ").length;
+    const b = words.slice(i).join(" ").length;
+    if (Math.abs(a - b) < bestDiff) {
+      bestDiff = Math.abs(a - b);
+      best = i;
+    }
+  }
+  return `${words.slice(0, best).join(" ")}\n${words.slice(best).join(" ")}`;
+}
+
+/** Even spread of words over a duration, for engines without timestamps. */
+export function estimateWordTimes(text: string, duration: number): TimedWord[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  const weights = words.map((w) => w.length + 1);
+  const total = weights.reduce((a, b) => a + b, 0);
+  let t = 0;
+  return words.map((w, i) => {
+    const d = (weights[i]! / total) * duration;
+    const out = { text: w, start: t, end: t + d };
+    t += d;
+    return out;
+  });
+}
+
+const stamp = (s: number) => {
+  const ms = Math.max(0, Math.round(s * 1000));
+  const h = Math.floor(ms / 3_600_000);
+  const m = Math.floor((ms % 3_600_000) / 60_000);
+  const sec = Math.floor((ms % 60_000) / 1000);
+  const p = (n: number, w = 2) => String(n).padStart(w, "0");
+  return `${p(h)}:${p(m)}:${p(sec)},${p(ms % 1000, 3)}`;
+};
+
+export function toSrt(cues: Cue[]): string {
+  return cues.map((c, i) => `${i + 1}\n${stamp(c.start)} --> ${stamp(c.end)}\n${c.text}\n`).join("\n");
+}

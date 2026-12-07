@@ -1,0 +1,57 @@
+name: Narrate
+
+# Phase 3: voice an existing script with your cloned Fish Audio voice and
+# make subtitles. Needs the repository secret FISH_API_KEY.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Run ID of the 'Write script' run to use"
+        required: true
+      voice:
+        description: "Fish Audio voice title"
+        default: "data-ai-weekly"
+      model:
+        description: "Fish Audio TTS model (s3-pro, s3-pro-free, s2.1-pro, ...)"
+        default: "s3-pro"
+      speed:
+        description: "Speaking speed (0.5-2.0)"
+        default: "1"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  narrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      FISH_API_KEY: ${{ secrets.FISH_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Ensure ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          pattern: script-*
+          merge-multiple: true
+          path: data/weeks
+      - name: Narrate (Fish Audio)
+        run: npm run -s narrate -- --voice "${{ inputs.voice }}" --model "${{ inputs.model }}" --speed "${{ inputs.speed }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: narration-${{ github.run_number }}
+          path: |
+            data/weeks/*/audio/narration.mp3
+            data/weeks/*/audio/narration.srt
+            data/weeks/*/audio/timing.json
+            data/weeks/*/script.json
+            data/weeks/*/script.md

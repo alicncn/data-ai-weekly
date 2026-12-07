@@ -1,0 +1,86 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import type { Script } from "../script/schema.js";
+import { concatAudio, makeSilence, probeDuration } from "./audio.js";
+import { estimateWordTimes, toSrt, wordsToCues } from "./srt.js";
+import type { TimedWord, TtsEngine } from "./types.js";
+
+export interface NarrationTiming {
+  week: string;
+  engine: string;
+  file: string;
+  duration: number;
+  gapSeconds: number;
+  segments: { index: number; heading: string; type: string; storyId?: string; start: number; end: number; timestamps: "engine" | "estimated" }[];
+}
+
+export interface NarrateOptions {
+  script: Script;
+  tts: TtsEngine;
+  /** Output folder, e.g. data/weeks/2026-W50/audio */
+  outDir: string;
+  gapSeconds?: number;
+  log?: (msg: string) => void;
+  /** For tests: replaces ffmpeg/ffprobe. */
+  audio?: {
+    probeDuration: typeof probeDuration;
+    makeSilence: typeof makeSilence;
+    concatAudio: typeof concatAudio;
+  };
+}
+
+/**
+ * Voice every script segment, join them with short pauses, and write
+ * narration.mp3, narration.srt and timing.json (segment start/end in the
+ * final audio, used for the video and the YouTube chapters).
+ */
+export async function narrate(opts: NarrateOptions): Promise<NarrationTiming> {
+  const log = opts.log ?? (() => {});
+  const audio = opts.audio ?? { probeDuration, makeSilence, concatAudio };
+  const gap = opts.gapSeconds ?? 0.6;
+  const dir = resolve(opts.outDir);
+  await mkdir(dir, { recursive: true });
+
+  const clips: string[] = [];
+  const allWords: TimedWord[] = [];
+  const segments: NarrationTiming["segments"] = [];
+  const silence = `${dir}/silence.mp3`;
+  await audio.makeSilence(silence, gap);
+
+  let t = 0;
+  for (const [i, seg] of opts.script.segments.entries()) {
+    const n = String(i + 1).padStart(2, "0");
+    log(`Voicing ${n}/${opts.script.segments.length}: ${seg.heading}`);
+    const clip = await opts.tts.synthesize(seg.narration);
+    const file = `${dir}/seg-${n}.mp3`;
+    await writeFile(file, clip.audio);
+    const duration = await audio.probeDuration(file);
+    const words = clip.words.length ? clip.words : estimateWordTimes(seg.narration, duration);
+    allWords.push(...words.map((w) => ({ text: w.text, start: Math.min(w.start, duration) + t, end: Math.min(w.end, duration) + t })));
+    segments.push({
+      index: i + 1,
+      heading: seg.heading,
+      type: seg.type,
+      ...(seg.storyId ? { storyId: seg.storyId } : {}),
+      start: round(t),
+      end: round(t + duration),
+      timestamps: clip.words.length ? "engine" : "estimated",
+    });
+    clips.push(file);
+    t += duration;
+    if (i < opts.script.segments.length - 1) {
+      clips.push(silence);
+      t += gap;
+    }
+  }
+
+  const out = `${dir}/narration.mp3`;
+  await audio.concatAudio(clips, out, `${dir}/concat.txt`);
+  const duration = await audio.probeDuration(out);
+  await writeFile(`${dir}/narration.srt`, toSrt(wordsToCues(allWords)));
+  const timing: NarrationTiming = { week: opts.script.week, engine: opts.tts.name, file: "narration.mp3", duration: round(duration), gapSeconds: gap, segments };
+  await writeFile(`${dir}/timing.json`, JSON.stringify(timing, null, 2));
+  return timing;
+}
+
+const round = (n: number) => Math.round(n * 1000) / 1000;
