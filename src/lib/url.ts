@@ -4,6 +4,13 @@ const ARXIV_RE = /arxiv\.org\/(?:abs|pdf|html)\/([0-9]{4}\.[0-9]{4,5}|[a-z\-]+(?
 const HF_PAPER_RE = /huggingface\.co\/papers\/([0-9]{4}\.[0-9]{4,5})/i;
 const ALPHAXIV_RE = /alphaxiv\.org\/(?:abs|overview)\/([0-9]{4}\.[0-9]{4,5})/i;
 
+/** Same URL without tracking query params (for display and linking). */
+export function stripTracking(u: URL): URL {
+  const out = new URL(u.toString());
+  for (const k of [...out.searchParams.keys()]) if (TRACKING_PARAMS.test(k)) out.searchParams.delete(k);
+  return out;
+}
+
 /** Extract an arXiv id from any arXiv / Hugging Face Papers / alphaXiv URL. */
 export function arxivIdFromUrl(url: string): string | undefined {
   for (const re of [ARXIV_RE, HF_PAPER_RE, ALPHAXIV_RE]) {

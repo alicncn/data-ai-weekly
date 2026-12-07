@@ -26,6 +26,9 @@ export const fetchHackerNews: Fetcher = async (source, ctx) => {
       query: q,
       tags: "story",
       numericFilters: `created_at_i>${since},created_at_i<${until},points>=${min}`,
+      // Match the query in the title only; story text and URLs are too noisy.
+      restrictSearchableAttributes: "title",
+      typoTolerance: "false",
       hitsPerPage: "50",
     });
     let hits: HnHit[];

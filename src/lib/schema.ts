@@ -27,6 +27,10 @@ export const SourceConfig = z.object({
   categories: z.array(z.string()).optional(),
   /** hackernews: search queries. */
   queries: z.array(z.string()).optional(),
+  /** Keep only items whose title matches this regex (case-insensitive). */
+  titlePattern: z.string().optional(),
+  /** Drop items whose title matches this regex (case-insensitive). */
+  titleExclude: z.string().optional(),
   /** hackernews / reddit: minimum points to count. */
   minPoints: z.number().int().nonnegative().optional(),
 });

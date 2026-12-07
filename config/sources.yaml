@@ -238,6 +238,8 @@ sources:
     name: Uber Engineering
     category: data-engineering
     kind: html-index
+    enabled: false
+    notes: Index page is rendered client-side; no article links in the HTML (checked 2026-12-07).
     url: https://www.uber.com/en-US/blog/engineering/
     linkPattern: 'uber\.com/[a-zA-Z-]+/blog/[a-z0-9-]+/?$'
     excludePattern: '/blog/(engineering|data|ai|backend|mobile|web|infrastructure|security|uberai|culture|research)/?$'
@@ -266,6 +268,9 @@ sources:
     url: https://hn.algolia.com/api/v1/search
     minPoints: 80
     weight: 0.5
+    # Algolia matches loosely; keep only titles that are clearly about AI / data.
+    titlePattern: '\b(?:(?:AI|A\.I\.|AGI|LLMs?|ChatGPT|OpenAI|Anthropic|DeepMind|Hugging ?Face|machine learning|ML|neural|transformers?|models?|agents?|agentic|inference|embeddings?|RAG|diffusion|arXiv|datasets?|data|databases?|SQL|Postgres(?:QL)?|SQLite|DuckDB|Spark|Kafka|Iceberg|Flink|ClickHouse|Snowflake|Databricks|dbt|lakehouse|warehouse|vector|NeurIPS|ICML|ICLR|VLDB|SIGMOD|benchmarks?|tokens?|GPUs?|CUDA|training|fine-?tun\w*|prompts?|Codex|Copilot)\b|(?:GPT|Claude|Gemini|Gemma|Llama|Qwen|Mistral|DeepSeek|Grok|MiniMax|Kimi|Phi|Olmo)\w*)'
+    titleExclude: '^(Ask HN: Who is hiring|Ask HN: Who wants to be hired|Ask HN: Freelancer)'
     queries:
       - AI
       - LLM

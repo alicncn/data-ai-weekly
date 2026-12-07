@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { inWindow, type Window } from "../lib/dates.js";
 import type { Item, Signals, SourceConfig } from "../lib/schema.js";
 import { titleKey } from "../lib/text.js";
-import { arxivIdFromUrl, canonicalUrl } from "../lib/url.js";
+import { arxivIdFromUrl, canonicalUrl, stripTracking } from "../lib/url.js";
 import type { RawItem } from "./types.js";
 
 export interface Dropped {
@@ -23,11 +23,13 @@ export function toItem(raw: RawItem, source: SourceConfig, window: Window): Item
     return { ...base, reason: `${source.id}: invalid URL` };
   }
   if (!/^https?:$/.test(url.protocol)) return { ...base, reason: `${source.id}: unsupported URL scheme` };
+  if (source.titlePattern && !new RegExp(source.titlePattern, "i").test(raw.title)) return { ...base, reason: `${source.id}: off-topic` };
+  if (source.titleExclude && new RegExp(source.titleExclude, "i").test(raw.title)) return { ...base, reason: `${source.id}: off-topic` };
   const arxivId = raw.arxivId ?? arxivIdFromUrl(raw.url);
   const key = arxivId ? `arxiv:${arxivId}` : canonicalUrl(raw.url);
   return {
     id: createHash("sha1").update(key).digest("hex").slice(0, 12),
-    url: url.toString(),
+    url: stripTracking(url).toString(),
     canonicalUrl: key,
     title: raw.title.trim(),
     summary: raw.summary ?? "",

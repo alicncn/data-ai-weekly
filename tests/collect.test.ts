@@ -87,3 +87,22 @@ describe("scoreItem", () => {
     expect(scoreItem({ ...base, signals: { hnPoints: 500 } }, 1)).toBeGreaterThan(scoreItem({ ...base, signals: {} }, 1.6));
   });
 });
+
+describe("topic filter", () => {
+  it("drops off-topic titles and strips tracking params from links", async () => {
+    const filtered = SourcesFile.parse({
+      ...config,
+      sources: config.sources.map((s) => (s.id === "hn" ? { ...s, titlePattern: "\\b(paper|model)\\b" } : s)),
+    });
+    const http = fixtureHttp({
+      "https://news.test/feed": fixture("feed-rss.xml"),
+      "https://lab.test/feed": fixture("feed-atom.xml"),
+      "https://hf.test/api": fixture("hf.json"),
+      "https://hn.test": fixture("hn.json"),
+      "https://reddit.test": fixture("reddit.json"),
+    });
+    const r = await collect({ http, config: filtered, until: new Date("2026-12-07T19:00:00Z") });
+    expect(r.items.some((i) => i.url.includes("duck-ext"))).toBe(false);
+    expect(r.items.find((i) => i.title === "Scaling laws & data quality")?.url).toBe("https://example.substack.com/p/scaling-laws");
+  });
+});

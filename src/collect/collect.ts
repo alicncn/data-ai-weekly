@@ -43,7 +43,7 @@ export async function collect(opts: CollectOptions): Promise<CollectionResult> {
       for (const raw of raws) {
         const r = toItem(raw, source, window);
         if (isDropped(r)) {
-          if (!r.reason.endsWith("outside window")) dropped.push(r);
+          if (!/(outside window|off-topic)$/.test(r.reason)) dropped.push(r);
         } else {
           items.push(r);
           inWin++;
