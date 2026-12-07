@@ -45,7 +45,10 @@ jobs:
           token="$(printf '%s' "$CLAUDE_CODE_OAUTH_TOKEN" | tr -d '[:space:]')"
           echo "::add-mask::$token"
           echo "CLAUDE_CODE_OAUTH_TOKEN=$token" >> "$GITHUB_ENV"
-          echo "Token length: ${#token}, starts with: ${token:0:14}…"
+          case "$token" in
+            sk-ant-oat*) echo "Token format looks right (${#token} characters)." ;;
+            *) echo "::warning::This does not look like a 'claude setup-token' token (those start with sk-ant-oat). The browser code shown during login is not the token." ;;
+          esac
           out="$(CLAUDE_CODE_OAUTH_TOKEN="$token" claude -p "Reply with the single word OK." --output-format json --tools "" --no-session-persistence || true)"
           if echo "$out" | grep -q '"is_error":false'; then echo "Claude sign-in works."; else
             echo "::error::Claude rejected the token. Run 'claude setup-token' again and update the CLAUDE_CODE_OAUTH_TOKEN secret."
