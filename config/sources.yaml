@@ -153,9 +153,8 @@ sources:
   - id: mistral
     name: Mistral AI
     category: labs
-    kind: html-index
-    url: https://mistral.ai/news
-    linkPattern: 'mistral\.ai/news/[a-z0-9-]+/?$'
+    kind: rss
+    url: https://mistral.ai/news/rss
     weight: 1.4
 
   # ── 4. Data engineering ──────────────────────────────────────────────────
