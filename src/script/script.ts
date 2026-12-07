@@ -12,6 +12,17 @@ export interface ScriptOptions {
   log?: (msg: string) => void;
 }
 
+/** Measured pace of the cloned voice (W50: 1,468 words in 12:03 of speech). */
+export const DEFAULT_WPM = 120;
+
+/**
+ * Word budget that keeps the episode under 10 minutes: speech of 8:30-9:30
+ * plus room for the pauses between segments.
+ */
+export function wordBudget(wpm: number): { min: number; max: number } {
+  return { min: Math.floor((wpm * 510) / 60), max: Math.floor((wpm * 562) / 60) };
+}
+
 export const countWords = (s: string) => (s.trim().match(/\S+/g) ?? []).length;
 
 /** The editor's plan as compact text for the script prompt. */
@@ -60,9 +71,10 @@ export function checkDraft(d: ScriptDraft, e: EditorialResult, minWords: number,
 export async function writeScript(opts: ScriptOptions): Promise<Script> {
   const { llm, editorial } = opts;
   const log = opts.log ?? (() => {});
-  const wpm = opts.wordsPerMinute ?? 150;
-  const minWords = opts.minWords ?? 1350;
-  const maxWords = opts.maxWords ?? 1500;
+  const wpm = opts.wordsPerMinute ?? DEFAULT_WPM;
+  const budget = wordBudget(wpm);
+  const minWords = opts.minWords ?? budget.min;
+  const maxWords = opts.maxWords ?? budget.max;
   const system = SCRIPT_SYSTEM.replace("{MIN_WORDS}", String(minWords)).replace("{MAX_WORDS}", String(maxWords)).replace("{WPM}", String(wpm));
   const plan = planText(editorial);
 

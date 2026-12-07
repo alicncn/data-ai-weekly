@@ -9,8 +9,8 @@ on:
         description: "Run ID of the 'Weekly sources and editorial' run to use"
         required: true
       wpm:
-        description: "Narration speed in words per minute"
-        default: "150"
+        description: "Narrator's pace in words per minute (the cloned voice measured ~120)"
+        default: "120"
 
 permissions:
   contents: read

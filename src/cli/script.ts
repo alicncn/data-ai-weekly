@@ -10,7 +10,7 @@ const { values } = parseArgs({
     week: { type: "string" },
     data: { type: "string", default: "data/weeks" },
     model: { type: "string", default: process.env.CLAUDE_MODEL ?? "opus" },
-    wpm: { type: "string", default: "150" },
+    wpm: { type: "string", default: process.env.NARRATION_WPM ?? "120" },
   },
 });
 

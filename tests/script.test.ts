@@ -60,7 +60,7 @@ describe("script", () => {
 
   it("accepts a draft in range with one call, and cleans references", async () => {
     const llm = new FakeLlm([draft(700, ["https://a.test/1", "https://invented.test"])]);
-    const s = await writeScript({ llm, editorial, minWords: 1300, maxWords: 1600 });
+    const s = await writeScript({ llm, editorial, minWords: 1300, maxWords: 1600, wordsPerMinute: 150 });
     expect(llm.requests).toHaveLength(1);
     expect(llm.requests[0]!.tools).toEqual(["WebFetch"]);
     expect(s.totalWords).toBe(70 + 700 + 700 + 50);
@@ -73,7 +73,7 @@ describe("script", () => {
 
   it("revises once when the draft is too short, then stops", async () => {
     const llm = new FakeLlm([draft(100), draft(150)]);
-    const s = await writeScript({ llm, editorial, minWords: 1300, maxWords: 1600 });
+    const s = await writeScript({ llm, editorial, minWords: 1300, maxWords: 1600, wordsPerMinute: 150 });
     expect(llm.requests).toHaveLength(2);
     expect(llm.requests[1]!.prompt).toContain("must be 1300-1600");
     expect(llm.requests[1]!.tools ?? []).toEqual([]);
@@ -87,11 +87,20 @@ describe("script", () => {
   });
 
   it("renders timestamps and references", async () => {
-    const s = await writeScript({ llm: new FakeLlm([draft(700)]), editorial, minWords: 1300, maxWords: 1600 });
+    const s = await writeScript({ llm: new FakeLlm([draft(700)]), editorial, minWords: 1300, maxWords: 1600, wordsPerMinute: 150 });
     const md = renderScript(s);
     expect(md).toContain("## 0:00 · Intro");
     expect(md).toContain("## 0:28 · A [1]");
     expect(md).toContain("1. [A one](https://a.test/1) (Src)");
     expect(countWords("  a b\n c ")).toBe(3);
+  });
+});
+
+describe("word budget", () => {
+  it("keeps 120 wpm episodes under 10 minutes including pauses", async () => {
+    const { wordBudget } = await import("../src/script/script.js");
+    const b = wordBudget(120);
+    expect(b).toEqual({ min: 1020, max: 1124 });
+    expect((b.max / 120) * 60 + 13 * 0.6).toBeLessThan(600);
   });
 });

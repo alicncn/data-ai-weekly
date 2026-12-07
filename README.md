@@ -83,8 +83,9 @@ picks the model.
 ## Phase 2b: script (Claude)
 
 `npm run script` turns the week's `editorial.json` into `script.json` and
-`script.md`: intro, one segment per story, deep dive and outro, 1,350–1,500
-words (≈9.5 min at 150 wpm). Claude opens each story's primary link with
+`script.md`: intro, one segment per story, deep dive and outro. The word
+budget comes from the narrator's pace (default 120 wpm, measured on the cloned
+voice): 1,020–1,124 words, so the episode stays under 10 minutes. Claude opens each story's primary link with
 WebFetch before writing, attributes claims ("AWS says…"), explains terms
 inline, and lists on-screen bullets and term cards per segment. Segments may
 only cite URLs from the editorial; the description's numbered reference list

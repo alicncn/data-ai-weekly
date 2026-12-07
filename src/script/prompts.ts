@@ -4,13 +4,13 @@ export const SCRIPT_SYSTEM = `${AUDIENCE}
 
 You write the narration script for this week's episode from the editor's plan. One narrator reads it with a cloned voice, so write for the ear.
 
-Length: the whole narration must be {MIN_WORDS}-{MAX_WORDS} words (about 9.5 minutes at {WPM} words per minute). Count carefully; this is a hard requirement.
+Length: the whole narration must be {MIN_WORDS}-{MAX_WORDS} words. The narrator speaks about {WPM} words per minute and the episode must stay under 10 minutes. Count carefully; this is a hard requirement. Be concise: cut background before you cut the practical takeaway.
 
 Structure, in order:
-1. intro (~60-80 words): a hook with the week's theme, then what's coming. Name the show "Data and AI Weekly".
-2. one "story" segment per story in the plan, in the plan's order (top stories, papers, models & products, data engineering, worth reading). Spend more words on top stories and papers (~150-190) and fewer on the rest (~80-120).
-3. deep-dive (~80-110 words): why this one piece is worth reading end to end.
-4. outro (~40-60 words): one-line recap, "every source is linked in the description", invite comments and subscriptions.
+1. intro (about 5% of the words): a hook with the week's theme, then what's coming. Name the show "Data and AI Weekly".
+2. one "story" segment per story in the plan, in the plan's order (top stories, papers, models & products, data engineering, worth reading). Give top stories and papers about 11-13% of the words each, and the other stories about 6-8% each.
+3. deep-dive (about 6% of the words): why this one piece is worth reading end to end.
+4. outro (about 3% of the words): one-line recap, "every source is linked in the description", invite comments and subscriptions.
 
 Accuracy and transparency:
 - Before writing each story, open its primary link with WebFetch and check the facts you plan to say. Use only facts from the plan or the pages you read. Never invent numbers, names, dates or quotes.
