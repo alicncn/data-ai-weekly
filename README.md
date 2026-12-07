@@ -13,7 +13,7 @@ references and short explanations of the terms that come up.
 | 2a | Editorial: Claude adds missed stories (web search), screens every candidate, picks the episode | ✅ |
 | 2b | Write a 9–10 min script with references and term notes | ✅ |
 | 3 | Narration with a cloned voice (Fish Audio), subtitles | ✅ |
-| 4 | Video rendering | ⏳ |
+| 4 | Video rendering (Remotion, 1080p) | ✅ |
 | 5 | YouTube upload (private first, published after review) | ⏳ |
 | 6 | Weekly schedule with a human approval step | ⏳ |
 
@@ -107,6 +107,25 @@ used for the video and YouTube chapters).
 Setup: create an API key at fish.audio and save it as the repository secret
 `FISH_API_KEY`. The voice is looked up by title (`data-ai-weekly` by
 default). GitHub Actions: `Narrate` takes the run ID of a `Write script` run.
+
+## Phase 4: video (Remotion)
+
+`npm run render` turns `script.json`, `audio/narration.mp3` and
+`audio/timing.json` into `video/<week>.mp4` (1920×1080, 30 fps, H.264 + AAC)
+with [Remotion](https://www.remotion.dev). Each scene follows the narration
+timing: an intro with the episode title and date range, one scene per story
+(section chip, headline, numbered sources, bullets revealed as the story
+plays, term cards), a deep-dive scene and an outro. A chapter bar runs along
+the bottom. It also writes `video/chapters.txt` for the YouTube description.
+Subtitles are not burned in: `narration.srt` is uploaded to YouTube instead.
+
+`npm run render -- --stills` renders one PNG per scene for a quick preview.
+Locally, point `REMOTION_BROWSER` at a Chrome/Chromium binary; otherwise
+Remotion downloads its own headless browser. GitHub Actions: `Render video`
+takes the run ID of a `Narrate` run and needs no secrets.
+
+Remotion is free for individuals and companies with up to three people;
+larger companies need a [company license](https://www.remotion.pro/license).
 
 ## Development
 

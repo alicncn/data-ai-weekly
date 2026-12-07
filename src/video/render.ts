@@ -1,0 +1,74 @@
+import { copyFile, mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { basename, join, resolve } from "node:path";
+import { bundle } from "@remotion/bundler";
+import { ensureBrowser, renderMedia, renderStill, selectComposition } from "@remotion/renderer";
+import type { VideoProps } from "./model.js";
+
+export interface RenderOptions {
+  props: VideoProps;
+  /** Narration mp3 to copy into the bundle (omit for silent stills). */
+  audioPath?: string;
+  /** Chrome / Chromium binary; Remotion downloads its own when unset. */
+  browserExecutable?: string;
+  log?: (msg: string) => void;
+}
+
+async function prepare(opts: RenderOptions) {
+  if (!opts.browserExecutable) await ensureBrowser();
+  const publicDir = await mkdtemp(join(tmpdir(), "daw-public-"));
+  let props = opts.props;
+  if (opts.audioPath) {
+    const name = basename(opts.audioPath);
+    await copyFile(opts.audioPath, join(publicDir, name));
+    props = { ...props, audioFile: name };
+  } else {
+    props = { ...props, audioFile: "" };
+  }
+  const serveUrl = await bundle({
+    entryPoint: resolve("src/video/index.ts"),
+    publicDir,
+    // Our sources import "./x.js" (NodeNext); let webpack find x.ts / x.tsx.
+    webpackOverride: (config) => ({
+      ...config,
+      resolve: { ...config.resolve, extensionAlias: { ".js": [".tsx", ".ts", ".js"] } },
+    }),
+  });
+  const inputProps = props as unknown as Record<string, unknown>;
+  const composition = await selectComposition({ serveUrl, id: "Weekly", inputProps, browserExecutable: opts.browserExecutable });
+  return { serveUrl, composition, inputProps };
+}
+
+/** Render the full episode to an H.264 mp4. */
+export async function renderVideo(opts: RenderOptions & { outFile: string; concurrency?: number }): Promise<void> {
+  const log = opts.log ?? (() => {});
+  const { serveUrl, composition, inputProps } = await prepare(opts);
+  log(`Rendering ${composition.durationInFrames} frames (${(composition.durationInFrames / composition.fps).toFixed(1)} s)…`);
+  let last = -1;
+  await renderMedia({
+    serveUrl, composition, inputProps,
+    codec: "h264",
+    crf: 18,
+    audioCodec: "aac",
+    audioBitrate: "192k",
+    outputLocation: opts.outFile,
+    browserExecutable: opts.browserExecutable,
+    concurrency: opts.concurrency ?? null,
+    onProgress: ({ progress }) => {
+      const pct = Math.floor(progress * 10) * 10;
+      if (pct !== last) { last = pct; log(`  ${pct}%`); }
+    },
+  });
+}
+
+/** Render single frames as PNGs, for previews and the thumbnail. */
+export async function renderStills(opts: RenderOptions & { frames: number[]; outDir: string; scale?: number }): Promise<string[]> {
+  const { serveUrl, composition, inputProps } = await prepare(opts);
+  const files: string[] = [];
+  for (const frame of opts.frames) {
+    const output = join(opts.outDir, `frame-${String(frame).padStart(6, "0")}.png`);
+    await renderStill({ serveUrl, composition, inputProps, frame, output, scale: opts.scale ?? 1, browserExecutable: opts.browserExecutable });
+    files.push(output);
+  }
+  return files;
+}

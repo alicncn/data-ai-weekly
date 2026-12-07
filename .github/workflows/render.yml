@@ -1,0 +1,47 @@
+name: Render video
+
+# Phase 4: turn a narration run (script + voice + timing) into the 1080p
+# episode video. Needs no secrets and makes no Claude or Fish Audio calls.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Run ID of the 'Narrate' run to use"
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          pattern: narration-*
+          merge-multiple: true
+          path: data/weeks
+      - name: Preview stills
+        run: npm run -s render -- --stills
+      - name: Render video
+        run: npm run -s render
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video-${{ github.run_number }}
+          path: |
+            data/weeks/*/video/*.mp4
+            data/weeks/*/video/chapters.txt
+            data/weeks/*/video/stills/*.png
+            data/weeks/*/audio/narration.srt
+            data/weeks/*/script.json
+            data/weeks/*/script.md
