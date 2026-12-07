@@ -10,7 +10,8 @@ references and short explanations of the terms that come up.
 |---|---|---|
 | 0 | Project skeleton, data schema, config | ✅ |
 | 1 | Collect and rank the week's sources | ✅ |
-| 2 | Understand sources, pick stories, write a 9–10 min script with references and term notes | ⏳ |
+| 2a | Editorial: Claude adds missed stories (web search), screens every candidate, picks the episode | ✅ |
+| 2b | Write a 9–10 min script with references and term notes | ⏳ |
 | 3 | Narration with a cloned voice, subtitles | ⏳ |
 | 4 | Video rendering | ⏳ |
 | 5 | YouTube upload (private first, published after review) | ⏳ |
@@ -50,6 +51,34 @@ How it works:
    link is checked. Broken links are dropped; links that block bots are flagged.
 
 The editorial call (importance and practical value over hype) is made in Phase 2.
+
+## Phase 2a: editorial (Claude)
+
+`npm run editorial` reads the week's `sources.json` and runs three Claude steps
+(`src/editorial/`):
+
+1. **Discover.** Claude uses web search to find important stories of the week
+   that the feeds missed (cloud keynotes, model releases, papers). Each find
+   must be inside the window; its link is checked; duplicates are dropped.
+2. **Screen.** Every candidate (feeds + web search, ~1,500 a week) is scored
+   in batches for relevance to data/AI engineers, practical value and
+   importance, with a hype flag. Popularity only adds up to one point.
+3. **Select.** The best 40 go to Claude, which picks 8–10 stories in sections
+   (top stories, papers, models & products, data engineering, worth reading),
+   a deep-dive pick, and short explanations of the terms that need them.
+   Stories can only reference real candidates, so every link is traceable.
+
+Output: `editorial.json` and `editorial.md` next to the week's sources.
+
+Claude runs through **Claude Code in print mode**, so it uses your Claude
+subscription, not an API key:
+
+1. On your computer: `claude setup-token` (log in with your Claude account).
+2. Save the token it prints as the repository secret `CLAUDE_CODE_OAUTH_TOKEN`
+   (Settings → Secrets and variables → Actions).
+
+Locally, a logged-in `claude` CLI is enough. `CLAUDE_MODEL` (default `opus`)
+picks the model.
 
 ## Development
 

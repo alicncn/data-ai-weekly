@@ -35,10 +35,10 @@ sources:
     category: papers
     kind: arxiv
     url: https://export.arxiv.org/api/query
-    categories: [cs.LG, cs.CL, cs.AI, cs.DB]
-    maxArticles: 100
+    categories: [cs.DB, cs.LG, cs.CL, cs.AI]
+    maxArticles: 400
     weight: 0.2
-    notes: High volume; papers rise only with HF / HN / Reddit attention.
+    notes: High volume. Claude screens every abstract for relevance in the editorial step.
 
   - id: alphaxiv
     name: alphaXiv
@@ -100,9 +100,9 @@ sources:
     name: Simon Willison
     category: newsletters
     kind: rss
-    url: https://simonwillison.net/atom/entries/
+    url: https://simonwillison.net/atom/everything/
     weight: 1.2
-    notes: Long-form entries only (the "everything" feed also has short links).
+    notes: Full feed (entries, links, notes); the entries-only feed missed shorter posts.
 
   - id: eugene-yan
     name: Eugene Yan
@@ -157,6 +157,43 @@ sources:
     url: https://mistral.ai/news/rss
     weight: 1.4
 
+  - id: google-ai
+    name: Google AI blog
+    category: labs
+    kind: rss
+    url: https://blog.google/technology/ai/rss/
+    weight: 1.4
+
+  - id: google-research
+    name: Google Research
+    category: labs
+    kind: rss
+    url: https://research.google/blog/rss/
+    weight: 1.3
+
+  - id: hf-blog
+    name: Hugging Face blog
+    category: labs
+    kind: rss
+    url: https://huggingface.co/blog/feed.xml
+    weight: 1.2
+
+  - id: ai2
+    name: Ai2 (Allen Institute for AI)
+    category: labs
+    kind: html-index
+    url: https://allenai.org/blog
+    linkPattern: 'allenai\.org/blog/[a-z0-9-]+/?$'
+    maxArticles: 10
+    weight: 1.3
+
+  - id: amazon-science
+    name: Amazon Science
+    category: labs
+    kind: rss
+    url: https://www.amazon.science/index.rss
+    weight: 1.2
+
   # ── 4. Data engineering ──────────────────────────────────────────────────
   - id: data-engineering-weekly
     name: Data Engineering Weekly
@@ -172,6 +209,46 @@ sources:
     url: https://www.databricks.com/feed
     weight: 0.9
     notes: Vendor blog, lots of product marketing, so weighted below 1.
+
+  - id: databricks-blog-index
+    name: Databricks
+    category: data-engineering
+    kind: html-index
+    url: https://www.databricks.com/blog
+    linkPattern: 'databricks\.com/blog/[a-z0-9-]+$'
+    excludePattern: '/blog/(category|author|tag)s?/'
+    maxArticles: 30
+    weight: 0.9
+    notes: The RSS feed only lists the last 10 posts; the index page catches the rest of the week.
+
+  - id: aws-news
+    name: AWS News Blog
+    category: data-engineering
+    kind: rss
+    url: https://aws.amazon.com/blogs/aws/feed/
+    weight: 1.1
+
+  - id: aws-big-data
+    name: AWS Big Data Blog
+    category: data-engineering
+    kind: rss
+    url: https://aws.amazon.com/blogs/big-data/feed/
+    weight: 1.0
+
+  - id: aws-whats-new
+    name: AWS What's New
+    category: data-engineering
+    kind: rss
+    url: https://aws.amazon.com/about-aws/whats-new/recent/feed/
+    weight: 0.6
+    notes: Every AWS launch; high volume, screened by Claude.
+
+  - id: infoq-ai-data
+    name: InfoQ AI, ML & Data Engineering
+    category: newsletters
+    kind: rss
+    url: https://feed.infoq.com/ai-ml-data-eng/
+    weight: 1.0
 
   - id: snowflake
     name: Snowflake Engineering (Medium)
