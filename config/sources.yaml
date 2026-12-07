@@ -64,12 +64,15 @@ sources:
     linkPattern: 'deeplearning\.ai/the-batch/issue-\d+'
     maxArticles: 4
     weight: 1.3
+    enabled: false
+    notes: Site returns 403 to automated clients from GitHub Actions (checked 2026-12-07).
 
   - id: import-ai
     name: Import AI (Jack Clark)
     category: newsletters
     kind: rss
-    url: https://importai.substack.com/feed
+    url: https://jack-clark.net/feed/
+    notes: Substack mirror returns 403 from GitHub Actions, so the original blog's feed is used.
     weight: 1.3
 
   - id: interconnects
@@ -172,13 +175,12 @@ sources:
     notes: Vendor blog, lots of product marketing, so weighted below 1.
 
   - id: snowflake
-    name: Snowflake
+    name: Snowflake Engineering (Medium)
     category: data-engineering
-    kind: html-index
-    url: https://www.snowflake.com/en/blog/
-    linkPattern: 'snowflake\.com/en/blog/[a-z0-9-]+/?$'
-    excludePattern: '/blog/(categories|authors?|tags?)/'
+    kind: rss
+    url: https://medium.com/feed/snowflake
     weight: 0.9
+    notes: snowflake.com/blog returns 403 from GitHub Actions; their Medium publication is used instead.
 
   - id: dbt
     name: dbt Labs
@@ -213,6 +215,10 @@ sources:
     linkPattern: 'kafka\.apache\.org/blog/[a-z0-9-]+'
     maxArticles: 6
     weight: 1.1
+    enabled: false
+    notes: >-
+      The Kafka blog is one long page with anchors, not separate articles, so
+      there is nothing to open. Kafka releases are caught by the HN "Kafka" query.
 
   - id: apache-flink
     name: Apache Flink
@@ -291,3 +297,7 @@ sources:
     url: https://www.reddit.com/r/MachineLearning/top.json
     minPoints: 50
     weight: 0.5
+    enabled: false
+    notes: >-
+      Reddit blocks anonymous requests from cloud IPs (403 from GitHub Actions).
+      Needs a Reddit API app (OAuth); to be wired up with GitHub secrets later.

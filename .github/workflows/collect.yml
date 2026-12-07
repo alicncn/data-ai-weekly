@@ -25,6 +25,8 @@ jobs:
         continue-on-error: true
       - name: Collect
         run: npm run -s collect -- ${{ inputs.until && format('--until {0}', inputs.until) || '' }}
+      - name: Print report
+        run: cat data/weeks/*/report.md
       - name: Job summary
         run: |
           {

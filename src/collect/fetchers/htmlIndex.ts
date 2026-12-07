@@ -4,6 +4,8 @@ import { decodeEntities, htmlToText, truncate } from "../../lib/text.js";
 import { absoluteUrl, canonicalUrl } from "../../lib/url.js";
 import type { Fetcher, RawItem } from "../types.js";
 
+const HTML_ACCEPT = { accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", "accept-language": "en-US,en;q=0.8" };
+
 /** All unique article links on an index page that match the source's patterns. */
 export function extractLinks(html: string, baseUrl: string, linkPattern: string, excludePattern?: string): string[] {
   const include = new RegExp(linkPattern);
@@ -52,11 +54,11 @@ export function parseArticle(html: string, url: string): RawItem | undefined {
  */
 export const fetchHtmlIndex: Fetcher = async (source, ctx) => {
   if (!source.linkPattern) throw new Error(`html-index source ${source.id} needs linkPattern`);
-  const index = await ctx.http.text(source.url);
+  const index = await ctx.http.text(source.url, { headers: HTML_ACCEPT });
   const links = extractLinks(index, source.url, source.linkPattern, source.excludePattern).slice(0, source.maxArticles);
   const items = await mapLimit(links, 4, async (link) => {
     try {
-      return parseArticle(await ctx.http.text(link), link);
+      return parseArticle(await ctx.http.text(link, { headers: HTML_ACCEPT }), link);
     } catch (err) {
       ctx.log(`  ${source.id}: could not open ${link}: ${(err as Error).message}`);
       return undefined;
