@@ -11,7 +11,7 @@ references and short explanations of the terms that come up.
 | 0 | Project skeleton, data schema, config | ✅ |
 | 1 | Collect and rank the week's sources | ✅ |
 | 2a | Editorial: Claude adds missed stories (web search), screens every candidate, picks the episode | ✅ |
-| 2b | Write a 9–10 min script with references and term notes | ⏳ |
+| 2b | Write a 9–10 min script with references and term notes | ✅ |
 | 3 | Narration with a cloned voice, subtitles | ⏳ |
 | 4 | Video rendering | ⏳ |
 | 5 | YouTube upload (private first, published after review) | ⏳ |
@@ -79,6 +79,20 @@ subscription, not an API key:
 
 Locally, a logged-in `claude` CLI is enough. `CLAUDE_MODEL` (default `opus`)
 picks the model.
+
+## Phase 2b: script (Claude)
+
+`npm run script` turns the week's `editorial.json` into `script.json` and
+`script.md`: intro, one segment per story, deep dive and outro, 1,350–1,500
+words (≈9.5 min at 150 wpm). Claude opens each story's primary link with
+WebFetch before writing, attributes claims ("AWS says…"), explains terms
+inline, and lists on-screen bullets and term cards per segment. Segments may
+only cite URLs from the editorial; the description's numbered reference list
+is built from it without Claude. One call, plus one revision only if the
+length or story coverage is off.
+
+GitHub Actions: `Write script` takes the run ID of a `Weekly sources and
+editorial` run and reuses its output, so nothing is collected or selected again.
 
 ## Development
 

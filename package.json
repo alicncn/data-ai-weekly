@@ -12,7 +12,8 @@
     "check-sources": "tsx src/cli/check-sources.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "editorial": "tsx src/cli/editorial.ts"
+    "editorial": "tsx src/cli/editorial.ts",
+    "script": "tsx src/cli/script.ts"
   },
   "dependencies": {
     "fast-xml-parser": "^5.12.1",

@@ -1,0 +1,28 @@
+import { readdir, readFile, writeFile } from "node:fs/promises";
+import { parseArgs } from "node:util";
+import { ClaudeCli } from "../editorial/llm.js";
+import { EditorialResult } from "../editorial/schema.js";
+import { renderScript } from "../script/report.js";
+import { writeScript } from "../script/script.js";
+
+const { values } = parseArgs({
+  options: {
+    week: { type: "string" },
+    data: { type: "string", default: "data/weeks" },
+    model: { type: "string", default: process.env.CLAUDE_MODEL ?? "opus" },
+    wpm: { type: "string", default: "150" },
+  },
+});
+
+const week = values.week ?? (await readdir(values.data)).filter((d) => /^\d{4}-W\d{2}$/.test(d)).sort().at(-1);
+if (!week) throw new Error(`No week in ${values.data}`);
+const dir = `${values.data}/${week}`;
+const editorial = EditorialResult.parse(JSON.parse(await readFile(`${dir}/editorial.json`, "utf8")));
+
+const llm = new ClaudeCli({ model: values.model, log: (m) => console.log(m) });
+const script = await writeScript({ llm, editorial, wordsPerMinute: Number(values.wpm), log: (m) => console.log(m) });
+
+await writeFile(`${dir}/script.json`, JSON.stringify(script, null, 2));
+await writeFile(`${dir}/script.md`, renderScript(script));
+console.log(`\n${script.totalWords} words, ~${Math.round(script.estimatedSeconds / 6) / 10} min → ${dir}/script.md (${llm.calls} Claude calls)`);
+if (script.warnings.length) console.log(`Warnings:\n- ${script.warnings.join("\n- ")}`);
