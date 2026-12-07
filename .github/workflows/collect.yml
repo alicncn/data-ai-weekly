@@ -38,6 +38,18 @@ jobs:
       - name: Install Claude Code
         if: env.CLAUDE_CODE_OAUTH_TOKEN != ''
         run: npm install -g @anthropic-ai/claude-code
+      - name: Check Claude sign-in
+        if: env.CLAUDE_CODE_OAUTH_TOKEN != ''
+        run: |
+          # Tokens copied from a terminal often carry line breaks; strip all whitespace.
+          token="$(printf '%s' "$CLAUDE_CODE_OAUTH_TOKEN" | tr -d '[:space:]')"
+          echo "::add-mask::$token"
+          echo "CLAUDE_CODE_OAUTH_TOKEN=$token" >> "$GITHUB_ENV"
+          echo "Token length: ${#token}, starts with: ${token:0:14}…"
+          out="$(CLAUDE_CODE_OAUTH_TOKEN="$token" claude -p "Reply with the single word OK." --output-format json --tools "" --no-session-persistence || true)"
+          if echo "$out" | grep -q '"is_error":false'; then echo "Claude sign-in works."; else
+            echo "::error::Claude rejected the token. Run 'claude setup-token' again and update the CLAUDE_CODE_OAUTH_TOKEN secret."
+            echo "$out" | head -c 400; exit 1; fi
       - name: Editorial (Claude)
         if: env.CLAUDE_CODE_OAUTH_TOKEN != ''
         run: npm run -s editorial -- ${{ !inputs.web_search && '--no-search' || '' }}
