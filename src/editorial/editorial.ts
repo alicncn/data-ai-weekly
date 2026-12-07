@@ -157,6 +157,7 @@ export async function runEditorial(opts: EditorialOptions): Promise<EditorialRes
     }
   });
 
+  if (verdicts.size === 0) throw new Error(`screening failed for all ${batches.length} batches; see the log above`);
   const scored: ScoredItem[] = items
     .map((it) => ({ ...it, verdict: verdicts.get(it.id), editorialScore: editorialScore(verdicts.get(it.id), it) }))
     .sort((a, b) => b.editorialScore - a.editorialScore);

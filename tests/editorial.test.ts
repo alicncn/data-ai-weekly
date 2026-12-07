@@ -131,3 +131,14 @@ describe("helpers", () => {
     expect(() => extractJson("nothing")).toThrow();
   });
 });
+
+describe("jsonSchemaFor", () => {
+  it("emits draft-07 without a $schema key", async () => {
+    const { jsonSchemaFor } = await import("../src/editorial/llm.js");
+    const { Selection } = await import("../src/editorial/schema.js");
+    const s = jsonSchemaFor(Selection);
+    expect(s.$schema).toBeUndefined();
+    expect(s.type).toBe("object");
+    expect(JSON.stringify(s)).not.toContain("2020-12");
+  });
+});

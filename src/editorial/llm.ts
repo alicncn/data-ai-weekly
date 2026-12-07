@@ -33,6 +33,16 @@ const CliResult = z.object({
   num_turns: z.number().optional(),
 });
 
+/**
+ * JSON Schema for the CLI's --json-schema flag. The CLI's validator does not
+ * know the 2020-12 meta-schema URI zod emits, so draft-07 is used and the
+ * $schema key is dropped.
+ */
+export function jsonSchemaFor(schema: z.ZodType): Record<string, unknown> {
+  const { $schema: _ignored, ...rest } = z.toJSONSchema(schema, { target: "draft-7" }) as Record<string, unknown>;
+  return rest;
+}
+
 /** First JSON object in a text (handles ```json fences and prose around it). */
 export function extractJson(text: string): unknown {
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
@@ -65,7 +75,7 @@ export class ClaudeCli implements Llm {
   }
 
   async json<T>(req: LlmRequest<T>): Promise<T> {
-    const schema = JSON.stringify(z.toJSONSchema(req.schema));
+    const schema = JSON.stringify(jsonSchemaFor(req.schema));
     let lastErr: unknown;
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
