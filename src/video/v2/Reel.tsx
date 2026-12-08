@@ -41,7 +41,7 @@ export const REEL_ENTITIES = [
 
 export const SHOTS: ShotDef[] = [
   {
-    name: "Front page", seconds: 14, cutIn: "cut", cutOut: "zoom", drift: "none",
+    name: "Front page", seconds: 14, cutIn: "fade", cutOut: "zoom", drift: "none",
     render: (p, frames) => {
       const items = frontPageItems(p);
       const main = items.filter((i) => i.size !== "small");

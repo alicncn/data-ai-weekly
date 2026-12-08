@@ -42,7 +42,7 @@ async function prepare(opts: RenderOptions) {
 }
 
 /** Render the full episode to an H.264 mp4. */
-export async function renderVideo(opts: RenderOptions & { outFile: string; concurrency?: number }): Promise<void> {
+export async function renderVideo(opts: RenderOptions & { outFile: string; concurrency?: number; frameRange?: [number, number] }): Promise<void> {
   const log = opts.log ?? (() => {});
   const { serveUrl, composition, inputProps } = await prepare(opts);
   log(`Rendering ${composition.durationInFrames} frames (${(composition.durationInFrames / composition.fps).toFixed(1)} s)…`);
@@ -55,7 +55,11 @@ export async function renderVideo(opts: RenderOptions & { outFile: string; concu
     audioBitrate: "192k",
     outputLocation: opts.outFile,
     browserExecutable: opts.browserExecutable,
-    concurrency: opts.concurrency ?? null,
+    // One tab by default: with several tabs Chromium sometimes paints a frame
+    // as repeated tiles (seen as flashes on the zooming front page).
+    concurrency: opts.concurrency ?? 1,
+    ...(opts.frameRange ? { frameRange: opts.frameRange } : {}),
+    chromiumOptions: { gl: (process.env.REMOTION_GL as "angle" | "swangle" | "swiftshader" | "egl" | undefined) ?? "swangle", enableMultiProcessOnLinux: process.env.REMOTION_MULTIPROCESS === "1" },
     onProgress: ({ progress }) => {
       const pct = Math.floor(progress * 10) * 10;
       if (pct !== last) { last = pct; log(`  ${pct}%`); }

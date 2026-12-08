@@ -73,15 +73,15 @@ const InkLogo: React.FC<{ logo?: LogoData; size: number; color?: string }> = ({ 
   return null;
 };
 
-/** Paper grain, drawn once per page. */
-const Grain: React.FC<{ id: string; opacity?: number }> = ({ id, opacity = 0.22 }) => (
-  <svg width="100%" height="100%" style={{ position: "absolute", inset: 0, mixBlendMode: "multiply", opacity, pointerEvents: "none" }}>
-    <filter id={id}>
-      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves={2} seed={4} />
-      <feColorMatrix values="0 0 0 0 0.35  0 0 0 0 0.3  0 0 0 0 0.22  0 0 0 0.9 0" />
-    </filter>
-    <rect width="100%" height="100%" filter={`url(#${id})`} />
-  </svg>
+/**
+ * Paper grain as a small tiled image. Live SVG filters and blend modes inside
+ * the zoomed page made Chromium paint tiles wrongly (flashing frames).
+ */
+const GRAIN_URL = `url("data:image/svg+xml;utf8,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0.35  0 0 0 0 0.3  0 0 0 0 0.22  0 0 0 0.5 0"/></filter><rect width="240" height="240" filter="url(#n)"/></svg>',
+)}")`;
+const Grain: React.FC<{ opacity?: number }> = ({ opacity = 0.35 }) => (
+  <div style={{ position: "absolute", inset: 0, backgroundImage: GRAIN_URL, backgroundSize: "240px 240px", opacity, pointerEvents: "none" }} />
 );
 
 /** The channel name set like a magazine nameplate. */
@@ -92,12 +92,11 @@ export const Masthead: React.FC<{ size: number; color?: string; style?: React.CS
 );
 
 const Clipping: React.FC<{
-  p: Placed; logos: Record<string, LogoData>; enter: number; state: "idle" | "active" | "dim"; markAt: number; markSeg?: number;
+  p: Placed; logos: Record<string, LogoData>; enter: number; lift: number; dim: number; markAt: number; markSeg?: number;
   column?: Placed[];
-}> = ({ p, logos, enter, state, markAt, markSeg, column }) => {
+}> = ({ p, logos, enter, lift, dim, markAt, markSeg, column }) => {
   const { slot, item } = p;
-  const lift = useSpringTo(state === "active" ? 1 : 0, markAt - 4);
-  const dim = state === "dim" ? 1 : 0;
+  const on = lift > 0.01;
   const rot = slot.rot * (1 - lift) + (1 - enter) * (slot.rot > 0 ? 7 : -7);
   const scale = (1 + 0.035 * lift) * (1 + (1 - enter) * 0.3);
   const isColumn = !!column;
@@ -105,14 +104,17 @@ const Clipping: React.FC<{
     <div
       style={{
         position: "absolute", left: slot.x, top: slot.y, width: slot.w, height: slot.h,
-        transform: `rotate(${rot}deg) scale(${scale})`, opacity: enter * (1 - dim * 0.45),
-        filter: `drop-shadow(0 ${6 + 18 * lift}px ${10 + 24 * lift}px rgba(0,0,0,${0.35 + 0.25 * lift}))${dim ? " blur(1.2px)" : ""}`,
-        zIndex: state === "active" ? 5 : 1,
+        transform: `rotate(${rot}deg) scale(${scale})`, opacity: enter,
+        zIndex: on ? 5 : 1,
       }}
     >
+      {/* Shadow on its own layer: clip-path would cut a box-shadow off. */}
+      <div style={{ position: "absolute", inset: "6px 4px 2px 4px", boxShadow: `0 ${6 + 18 * lift}px ${14 + 26 * lift}px rgba(0,0,0,${0.35 + 0.25 * lift})` }} />
       <div style={{ position: "absolute", inset: 0, background: "#F7F2E6", clipPath: tornEdge(p.seed), overflow: "hidden" }}>
-        <Grain id={`g${p.seed}`} opacity={0.18} />
-        {isColumn ? <ColumnBody rows={column!} markSeg={state === "active" ? markSeg : undefined} markAt={markAt} /> : <ClipBody item={item} logos={logos} size={item.size} markAt={state === "active" ? markAt : 1e9} />}
+        <Grain opacity={0.28} />
+        {isColumn ? <ColumnBody rows={column!} markSeg={on ? markSeg : undefined} markAt={markAt} /> : <ClipBody item={item} logos={logos} size={item.size} markAt={on ? markAt : 1e9} />}
+        {/* Dimming as a paper-coloured veil, not a filter. */}
+        <div style={{ position: "absolute", inset: 0, background: "#2a2620", opacity: dim * 0.42, pointerEvents: "none" }} />
       </div>
       {/* A piece of tape on some clippings. */}
       {!isColumn && rnd(p.seed + 3) > 0.45 && (
@@ -121,14 +123,6 @@ const Clipping: React.FC<{
     </div>
   );
 };
-
-/** Spring toward 1 once `target` is 1, starting at `at`; back toward 0 otherwise. */
-function useSpringTo(target: number, at: number): number {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const p = spring({ frame: frame - at, fps, config: { damping: 18, stiffness: 120 }, durationInFrames: 20 });
-  return target ? p : 0;
-}
 
 const ClipBody: React.FC<{ item: FrontItem; logos: Record<string, LogoData>; size: FrontItem["size"]; markAt: number }> = ({ item, logos, size, markAt }) => {
   const hs = { lead: 60, large: 40, medium: 38, small: 26 }[size];
@@ -230,7 +224,12 @@ export const FrontPage: React.FC<FrontPageProps> = ({ items, highlights, week, d
   }
 
   const active = [...highlights].reverse().find((h) => h.from <= frame && frame < diveAt);
-  const activeSlot = active ? placed.find((p) => p.item.segment === active.segment) : undefined;
+  // Smooth 0..1 amounts: how lit each clipping is, and how much anything is lit.
+  const ramp = (at: number) => interpolate(frame, [at, at + 10], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const spans = highlights.map((h, k) => ({ ...h, to: Math.min(highlights[k + 1]?.from ?? diveAt, diveAt) }));
+  const segsOf = (p: Placed) => (p.row ? placed.filter((x) => x.row).map((x) => x.item.segment) : [p.item.segment]);
+  const litOf = (p: Placed) => Math.min(1, spans.filter((h) => segsOf(p).includes(h.segment)).reduce((a, h) => a + ramp(h.from) * (1 - ramp(h.to)), 0));
+  const anyLit = spans.length ? ramp(spans[0]!.from) * (1 - ramp(diveAt)) : 0;
   const rule = interpolate(frame, [14, 44], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
 
   const shown = new Set<number>();
@@ -239,7 +238,7 @@ export const FrontPage: React.FC<FrontPageProps> = ({ items, highlights, week, d
       <div style={{ position: "absolute", left: 0, top: 0, width: PAGE.w, height: PAGE.h, transformOrigin: "0 0", transform: `translate(${CANVAS.w / 2}px, ${CANVAS.h / 2}px) scale(${cam.z}) translate(${-cam.cx}px, ${-cam.cy}px)` }}>
         {/* The page itself. */}
         <div style={{ position: "absolute", inset: 0, background: T.paper, boxShadow: "0 40px 120px rgba(0,0,0,0.7)" }}>
-          <Grain id="page" />
+          <Grain />
           <div style={{ position: "absolute", left: 40, right: 40, top: 26, display: "flex", justifyContent: "space-between", fontFamily: T.font, fontSize: 15, letterSpacing: "0.2em", textTransform: "uppercase", color: T.paperMuted }}>
             <span>The week in data &amp; AI</span>
             <span>Every source linked below</span>
@@ -259,10 +258,9 @@ export const FrontPage: React.FC<FrontPageProps> = ({ items, highlights, week, d
             shown.add(-1);
           }
           const enter = spring({ frame: frame - (10 + k * 5), fps, config: { damping: 16, stiffness: 110 }, durationInFrames: 22 });
-          const isActive = !!activeSlot && (activeSlot === p || (!!activeSlot.row && !!p.row));
-          const state = !activeSlot ? "idle" : isActive ? "active" : "dim";
+          const lift = litOf(p);
           return (
-            <Clipping key={k} p={p} logos={logos} enter={enter} state={state} markAt={active?.from ?? 0} markSeg={active?.segment} column={p.row ? placed.filter((x) => x.row) : undefined} />
+            <Clipping key={k} p={p} logos={logos} enter={enter} lift={lift} dim={Math.max(0, anyLit - lift)} markAt={active?.from ?? 0} markSeg={active?.segment} column={p.row ? placed.filter((x) => x.row) : undefined} />
           );
         })}
       </div>

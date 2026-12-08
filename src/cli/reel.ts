@@ -15,6 +15,8 @@ const { values } = parseArgs({
     dir: { type: "string", default: "data/weeks/2026-W50" },
     out: { type: "string", default: "data/reel" },
     stills: { type: "boolean", default: false },
+    /** Only these frames, e.g. 0-450 (for checking a part). */
+    frames: { type: "string" },
     browser: { type: "string", default: process.env.REMOTION_BROWSER },
     "date-range": { type: "string", default: "1 – 7 December 2026" },
   },
@@ -35,6 +37,7 @@ if (values.stills) {
   const files = await renderStills({ props: ep.props, composition: "StyleReel", browserExecutable: values.browser, frames, outDir: `${values.out}/stills`, log });
   console.log(`Wrote ${files.length} stills to ${values.out}/stills`);
 } else {
-  await renderVideo({ props: ep.props, composition: "StyleReel", browserExecutable: values.browser, outFile: `${values.out}/style-reel.mp4`, log });
+  await renderVideo({ props: ep.props, composition: "StyleReel", browserExecutable: values.browser, outFile: `${values.out}/style-reel.mp4`, log,
+    ...(values.frames ? { frameRange: values.frames.split("-").map(Number) as [number, number] } : {}) });
   console.log(`Wrote ${values.out}/style-reel.mp4`);
 }
