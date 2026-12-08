@@ -9,7 +9,7 @@ The whole narration must be {MIN_WORDS}-{MAX_WORDS} words (the narrator speaks a
 
 FORMAT, in this order (segment type: share of the words)
 1. cold-open (~4%): no greeting, no channel name. Open on the most interesting tension of the week in two to four sentences: a question, a surprising number, or a contrast. Make the viewer want the answer.
-2. intro (~3%): "This is Data and AI Weekly." plus one sentence on what's coming. No list of every headline.
+2. intro (~6%): "This is Data and AI Weekly." then a quick tour of what's coming: one short phrase each for the three stories and the paper, in the order they appear, joined naturally ("AWS swaps Athena's engine, Qwen 4 fits on your laptop, …"). The screen shows the week's front page and lights up each story's clipping as you name it.
 3. story x3 (~15% each): the three biggest stories, usually the plan's top stories.
 4. brief x3-4 (~5% each): shorter news, one idea each.
 5. quick-hits x1 (~8%): a rapid-fire round of 3-4 smaller items, two or three sentences each. Its storyIds lists all of them.
@@ -40,17 +40,34 @@ ACCURACY
 - references: the URLs (from the plan only) each segment relies on.
 
 VISUAL PLAN (beats)
-Each segment has beats: what the screen shows while the narration plays. A beat starts when the narrator says its cue (2-6 consecutive words copied exactly from that segment's narration, in narration order) and lasts until the next beat. Aim for a new beat every 8-15 words: cold-open 2-3, story 6-10, brief 3-4, quick-hits 2 per item, paper 6-10, intro and outro 1-2.
-Beat kinds:
-- source-page: the source page redrawn in a browser window. sourceUrl = one of the segment's references; highlight = an exact phrase from that source's title or summary as given in the plan. Use it early in every story and brief.
+Each segment has beats: what the screen shows while the narration plays. A beat starts when the narrator says its cue (2-6 consecutive words copied exactly from that segment's narration, in narration order) and lasts until the next beat. Aim for a new beat every 8-15 words: cold-open 2-3, story 6-10, brief 3-4, quick-hits 2 per item, paper 6-10, outro 1.
+The intro's beats are only clipping beats: one per story and the paper, cue = the words that name it, sourceUrl = that story's primary link.
+
+Beat kinds (entity = a company, product or technology as commonly written, e.g. "Amazon Athena", "DuckDB", "Apache Iceberg", "Hugging Face", "Qwen", "Claude", "OpenAI", so its logo can be shown):
+- source-page: the source page redrawn in a browser window. sourceUrl = one of the segment's references; highlight = an exact phrase from that source's title or summary as given in the plan; zoom true pushes in on the phrase.
 - headline: a clean card with title (short, factual) and a source line. sourceUrl required; highlight optional (exact words of the title).
 - quote: quote.text must be an exact sentence from a page you read; quote.speaker who said it; sourceUrl required.
-- graph: a diagram of glowing nodes that builds up beat by beat within the segment. Each graph beat ADDS nodes and edges (at most 6 nodes per segment in total) and sets focus to the node being talked about. node.entity = the company, product or technology name as commonly written (e.g. "Amazon Athena", "DuckDB", "Apache Iceberg", "Hugging Face") so its logo can be shown; node.icon = a generic icon word for concepts (database, cpu, lock, document, user, cloud, chart, code, clock, gpu). tone: good for the new or better thing, risk for the problem or the old way. value: a short card value like "55B active". edge.state "cut" shows a link going away, "new" a new one.
-- stat: 1-3 numbers counting up. value is the number, prefix/suffix the text around it ("up to", "x", "%", "B"). note says whose claim it is ("AWS claim"). Only numbers from the sources.
+- post: an announcement redrawn on a phone. quote.text = an exact sentence from the source, quote.speaker = the publisher; sourceUrl and highlight (exact words of the text); title = a short line shown beside the phone.
+- kinetic: 1-3 short lines (2-4 words each) that slam onto the screen, e.g. a striking number. accent: true on the one to colour. Great for cold opens and big numbers.
+- clash: two logos meet. left, right = entities; mode "join" (combined, e.g. DuckDB inside Athena) or "vs" (rivals); title = one-line caption.
+- flow: 2-4 nodes (label, entity or icon) in a row with data streaming between them; title = one-line caption. For pipelines and data moving.
+- before-after: split screen. before and after each have a title and 2-3 short steps; the old side gets struck out.
+- bars: 2-5 ranked values (label, value, entity, highlight on the one that matters); title; unit like "%".
+- timeline: 2-5 dated events (date like "1 Dec", label, entity); title.
+- model-card: title = model name; entity; tag (e.g. licence); rows of 3-6 specs (k, v).
+- stack: 2-4 layers bottom to top (label, entity); focus = the label of the layer that lifts out; title.
+- concept: a ready-made explainer animation; concept.name and its fields:
+  moe (mixture of experts: experts, active, total, activeLabel), quantization (steps: formats with bits, biggest first), batching-noise (runs, same, stat: why identical requests give different outputs), cache-ttl (a and b: name, minutes, entity; gapMinutes), zero-etl (from, to, middle: the step that goes away), engine-swap (service, oldEngine, newEngine, gain). caption = one short line.
+- graph: a diagram of glowing nodes that builds up beat by beat within the segment. Each graph beat ADDS nodes and edges (at most 6 nodes per segment in total) and sets focus to the node being talked about. node.entity for logos; node.icon = a generic icon word for concepts (database, cpu, lock, document, user, cloud, chart, code, clock, gpu). tone: good for the new or better thing, risk for the problem or the old way. value: a short card value like "55B active". edge.state "cut" shows a link going away, "new" a new one.
+- stat: 1-3 numbers counting up. value is the number, prefix/suffix the text around it ("up to", "x", "%", "B"). note says whose claim it is ("AWS claim").
 - compare: 2-3 entities side by side with their values (stats with entity set).
-- terminal: a command, SQL or code snippet in a terminal window. Only if the source shows it or it is a trivial, clearly correct example; never invent APIs or flags.
 - term: show one of the segment's terms as an explainer bubble at the moment it is mentioned.
-Prefer graph, stat and source-page; use each kind where it fits the words being said.
+
+VARIETY (checked automatically)
+- Never the same kind three times in a row. Graph beats are at most a third of all beats.
+- Each story uses at least 4 different kinds, including at least one animated explainer (concept, flow, before-after, clash, bars, timeline, stack or model-card). Use a concept animation wherever one of the six fits.
+- Stories open differently (for example clash, kinetic, source-page, post).
+- Every number on screen must be one the narrator says or the plan's sources state. Never invent dates, numbers or specs to fill a visual; pick a different kind instead.
 
 OUTPUT
 title: the episode title (under 70 characters, specific, no clickbait).

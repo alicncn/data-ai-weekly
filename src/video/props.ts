@@ -62,6 +62,11 @@ export function loadEpisode(dir: string, dateRange?: string): LoadedEpisode {
       if (n.icon) { const svg = lucideIcon(n.icon); if (svg) icons[n.icon] = svg; }
     }
     for (const s of b.stats ?? []) if (s.entity) names.add(s.entity);
+    const c = b.concept;
+    for (const n of [b.entity, b.left, b.right, ...(b.bars ?? []).map((x) => x.entity), ...(b.events ?? []).map((x) => x.entity), ...(b.layers ?? []).map((x) => x.entity),
+      c?.a?.entity, c?.b?.entity, c?.from, c?.to, c?.service, c?.oldEngine, c?.newEngine]) if (n) names.add(n);
+    // Flow nodes are drawn by entity, or by label when they have none.
+    if (b.kind === "flow") for (const n of b.nodes ?? []) names.add(n.entity ?? n.label);
     if (b.sourceUrl && sources[b.sourceUrl]) names.add(sources[b.sourceUrl]!.sourceName);
   }
   // Publishers on the front-page clippings.

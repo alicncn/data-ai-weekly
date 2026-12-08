@@ -37,6 +37,7 @@ const draft = (storyWords: number, refs = ["https://a.test/1"]) => ({
         beat(),
         { cue: "not in the narration", kind: "stat", stats: [{ label: "x", value: 2 }] },
         { cue: "this one well", kind: "headline", sourceUrl: "https://elsewhere.test" },
+        { cue: "know this one well", kind: "clash", left: "DuckDB", right: "Amazon Athena", mode: "join" },
       ],
     },
     { type: "paper", storyIds: ["b1"], heading: "B", narration: words(storyWords), beats: [beat()], terms: [], references: [] },
@@ -82,7 +83,7 @@ describe("script", () => {
     expect(s.segments[3]!.references).toEqual(["https://b.test/1"]); // filled from the story's primary link
     expect(s.warnings.some((w) => w.includes("invented.test"))).toBe(true);
     // Beats with a cue outside the narration or a foreign source are dropped.
-    expect(s.segments[2]!.beats.map((b) => b.kind)).toEqual(["source-page", "graph"]);
+    expect(s.segments[2]!.beats.map((b) => b.kind)).toEqual(["source-page", "graph", "clash"]);
     expect(s.warnings.some((w) => w.includes("dropped beats") && w.includes("cue not in narration") && w.includes("source not in"))).toBe(true);
     expect(s.tone.issues).toEqual(['5 segments open with "you"']);
   });

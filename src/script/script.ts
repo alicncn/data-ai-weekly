@@ -3,6 +3,7 @@ import type { EditorialResult } from "../editorial/schema.js";
 import { SCRIPT_SYSTEM } from "./prompts.js";
 import { Script, ScriptDraft, type Beat } from "./schema.js";
 import { checkCues, checkTone } from "./tone.js";
+import { checkVariety, ungroundedNumbers } from "./variety.js";
 
 export interface ScriptOptions {
   llm: Llm & { model?: string };
@@ -82,18 +83,22 @@ export function checkDraft(d: ScriptDraft, e: EditorialResult, minWords: number,
 export function softProblems(d: ScriptDraft): string[] {
   const tone = checkTone(d).issues;
   const cues = checkCues(d);
+  const variety = checkVariety(d);
   const hype = tone.filter((t) => t.startsWith("hype"));
-  return hype.length || tone.length >= 3 || cues.length >= 4 ? [...tone, ...cues] : [];
+  return hype.length || tone.length >= 3 || cues.length >= 4 || variety.length >= 2 ? [...tone, ...cues, ...variety] : [];
 }
 
 /** Keep only beats the renderer can use; return what was dropped. */
-export function cleanBeats(beats: Beat[], refs: string[], narration: string): { beats: Beat[]; dropped: string[] } {
+export function cleanBeats(beats: Beat[], refs: string[], narration: string, evidence = narration, intro = false): { beats: Beat[]; dropped: string[] } {
   const dropped: string[] = [];
   const cueOk = new Set(checkCues({ title: "", segments: [{ type: "story", storyIds: [], heading: "", narration, beats, terms: [], references: [] }] }).map((p) => p.match(/cue "(.*)" is not/)?.[1]));
   const kept = beats.filter((b) => {
-    const needsSource = b.kind === "source-page" || b.kind === "headline" || b.kind === "quote";
+    const needsSource = ["source-page", "headline", "quote", "post", "clipping"].includes(b.kind);
+    const c = b.concept;
+    const unsure = ungroundedNumbers(b, evidence);
     const bad =
       cueOk.has(b.cue) ? "cue not in narration" :
+      b.kind === "clipping" && !intro ? "clipping beats belong in the intro" :
       needsSource && (!b.sourceUrl || !refs.includes(b.sourceUrl)) ? "source not in the segment's references" :
       b.kind === "graph" && !b.nodes?.length && !b.edges?.length && !b.focus ? "empty graph beat" :
       (b.kind === "stat" || b.kind === "compare") && !b.stats?.length ? "no stats" :
@@ -102,7 +107,22 @@ export function cleanBeats(beats: Beat[], refs: string[], narration: string): { 
       // Code can't be checked against the sources automatically, and a wrong
       // command on screen is worse than none: off until a reviewer step exists.
       b.kind === "terminal" ? "terminal beats are off (code can't be verified)" :
-      b.kind === "term" && !b.term ? "no term" : "";
+      b.kind === "term" && !b.term ? "no term" :
+      b.kind === "post" && !b.quote ? "no post text" :
+      b.kind === "kinetic" && !b.lines?.length ? "no lines" :
+      b.kind === "before-after" && !(b.before?.steps.length && b.after?.steps.length) ? "missing a side" :
+      b.kind === "flow" && (b.nodes?.length ?? 0) < 2 ? "flow needs 2+ nodes" :
+      b.kind === "bars" && (b.bars?.length ?? 0) < 2 ? "bars need 2+ values" :
+      b.kind === "timeline" && (b.events?.length ?? 0) < 2 ? "timeline needs 2+ events" :
+      b.kind === "model-card" && !(b.title && b.rows?.length) ? "model card needs a name and rows" :
+      b.kind === "stack" && (b.layers?.length ?? 0) < 2 ? "stack needs 2+ layers" :
+      b.kind === "clash" && !(b.left && b.right) ? "clash needs two entities" :
+      b.kind === "concept" && !c ? "no concept" :
+      c?.name === "cache-ttl" && !(c.a && c.b) ? "cache-ttl needs two timers" :
+      c?.name === "zero-etl" && !(c.from && c.to) ? "zero-etl needs from and to" :
+      c?.name === "engine-swap" && !(c.service && c.oldEngine && c.newEngine) ? "engine-swap needs service and engines" :
+      // Numbers on screen must be ones the narrator says or the sources state.
+      unsure.length ? `numbers not in the narration or sources: ${unsure.join(", ")}` : "";
     if (bad) dropped.push(`${b.kind} "${b.cue}": ${bad}`);
     return !bad;
   });
@@ -156,7 +176,9 @@ export async function writeScript(opts: ScriptOptions): Promise<Script> {
       const url = editorial.references[id]?.url;
       if (url && !refs.includes(url)) refs.push(url);
     }
-    const { beats, dropped } = cleanBeats(s.beats, refs, s.narration);
+    // The intro's clippings may point at any story; other beats at their own sources.
+    const evidence = [s.narration, ...refs.map((u) => { const r = Object.values(editorial.references).find((x) => x.url === u); return r ? `${r.title} ${r.summary}` : ""; })].join("\n");
+    const { beats, dropped } = cleanBeats(s.beats, s.type === "intro" ? [...known] : refs, s.narration, evidence, s.type === "intro");
     if (dropped.length) warnings.push(`"${s.heading}" dropped beats: ${dropped.join("; ")}`);
     const nodes = new Set(beats.flatMap((b) => b.nodes ?? []).map((n) => n.id));
     if (nodes.size > 6) warnings.push(`"${s.heading}" diagram has ${nodes.size} nodes (max 6)`);

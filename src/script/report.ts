@@ -22,6 +22,30 @@ export function beatSummary(b: Beat): string {
       return `${b.code?.title}: ${b.code?.lines.join(" ⏎ ")}`;
     case "term":
       return `${b.term?.term}: ${b.term?.explanation}`;
+    case "clipping":
+      return `clipping ${b.sourceUrl}`;
+    case "kinetic":
+      return (b.lines ?? []).map((l) => (l.accent ? `**${l.text}**` : l.text)).join(" / ");
+    case "before-after":
+      return `before "${b.before?.title}": ${b.before?.steps.join(", ")} → after "${b.after?.title}": ${b.after?.steps.join(", ")}`;
+    case "flow":
+      return [(b.nodes ?? []).map((n) => n.entity ?? n.label).join(" → "), b.title].filter(Boolean).join(" · ");
+    case "bars":
+      return [b.title, ...(b.bars ?? []).map((x) => `${x.label} ${x.value}${b.unit ?? ""}${x.highlight ? " ★" : ""}`)].filter(Boolean).join(" · ");
+    case "timeline":
+      return [b.title, ...(b.events ?? []).map((x) => `${x.date} ${x.label}`)].filter(Boolean).join(" · ");
+    case "model-card":
+      return [b.title, b.tag, ...(b.rows ?? []).map((r) => `${r.k}: ${r.v}`)].filter(Boolean).join(" · ");
+    case "stack":
+      return [b.title, (b.layers ?? []).map((l) => l.label).join(" / "), b.focus && `focus ${b.focus}`].filter(Boolean).join(" · ");
+    case "post":
+      return `"${b.quote?.text}" (${b.quote?.speaker})${b.highlight ? ` highlight "${b.highlight}"` : ""}`;
+    case "clash":
+      return `${b.left} ${b.mode === "vs" ? "vs" : "+"} ${b.right}${b.title ? ` · ${b.title}` : ""}`;
+    case "concept": {
+      const { name, caption, ...rest } = b.concept ?? { name: "?" };
+      return `${name}${caption ? ` "${caption}"` : ""} ${JSON.stringify(rest)}`;
+    }
   }
 }
 
