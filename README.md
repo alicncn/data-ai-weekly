@@ -154,6 +154,33 @@ takes the run ID of a `Narrate` run and needs no secrets.
 Remotion is free for individuals and companies with up to three people;
 larger companies need a [company license](https://www.remotion.pro/license).
 
+## YouTube package
+
+`npm run package` makes the upload package for a week without rendering the
+episode (only one still), in `video/`:
+
+- `title.txt`: the script writes five title options in the same Claude call,
+  scored 1–5 for curiosity, clarity and honesty; the chosen one must be honest
+  (4+), under 100 characters (70 to avoid cutting), without hype words or
+  all-caps.
+- `description.txt`: a short intro, chapters (from 0:00, each ≥ 10 s), every
+  numbered source with its link, the terms explained on screen, and an AI
+  voice disclosure (`--disclosure` to change it). Terms are dropped first if it
+  would pass YouTube's 5,000 characters.
+- `thumbnail.jpg` (1280×720) and `thumbnail-small.png` (320 px, how it looks
+  in a phone feed): the channel nameplate, 1–3 lines (≤ 6 words) with one on
+  the yellow marker, and 1–2 logos, from the script's `packaging.thumbnail`.
+  Older scripts get text made from the title.
+- `package.md`: the title options and every check.
+
+The `Render video` workflow runs it after the render.
+
+**Pronunciation.** `config/pronunciations.yaml` lists how the voice should say
+names it gets wrong (arXiv → "archive"). Only the voice gets the spoken form:
+Fish Audio's word times are mapped back to the real spelling, so subtitles and
+visual cues do not change. `npm run narrate` writes `audio/names.txt`, the
+names not on the sheet with the time they are first said, to listen to.
+
 ## Quality check
 
 `npm run qc` checks a rendered episode before it goes to YouTube and writes

@@ -173,10 +173,26 @@ export const Segment = z.object({
 });
 export type Segment = z.infer<typeof Segment>;
 
+const Score = z.number().min(1).max(5);
+
+/** Title options and the thumbnail text, written in the same call as the script. */
+export const Packaging = z.object({
+  /** Five candidate titles, each scored 1-5; the chosen one is also `title`. */
+  titles: z.array(z.object({ title: z.string(), curiosity: Score, clarity: Score, honesty: Score })),
+  thumbnail: z.object({
+    /** 1-3 short lines (at most 6 words in all); accent marks the one line to highlight. */
+    lines: z.array(z.object({ text: z.string(), accent: z.boolean().optional() })),
+    /** 1-2 companies or products whose logos go on the thumbnail. */
+    entities: z.array(z.string()),
+  }),
+});
+export type Packaging = z.infer<typeof Packaging>;
+
 /** What Claude returns. */
 export const ScriptDraft = z.object({
   title: z.string(),
   segments: z.array(Segment),
+  packaging: Packaging.optional(),
 });
 export type ScriptDraft = z.infer<typeof ScriptDraft>;
 

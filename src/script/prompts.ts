@@ -72,4 +72,7 @@ VARIETY (checked automatically)
 
 OUTPUT
 title: the episode title (under 70 characters, specific, no clickbait).
-Each segment: type, storyIds, heading (short chapter title), narration, beats, terms (term + one-sentence explanation), references.`;
+Each segment: type, storyIds, heading (short chapter title), narration, beats, terms (term + one-sentence explanation), references.
+packaging:
+- titles: five different title options for this episode, each scored 1-5 on curiosity (makes a data/AI engineer want to know more), clarity (says what the episode covers, readable in the first 50 characters) and honesty (the episode fully delivers it; no hype words, no ALL CAPS, no "you won't believe"). The best one with honesty 5 is also "title".
+- thumbnail: 1-3 short lines, at most 6 words in all, readable on a phone, that name the week's biggest story (a name and what happened, e.g. "Redshift" / "goes serverless"); mark exactly one line accent. Never repeat the title word for word. entities: the 1-2 companies or products whose logos belong on it.`;

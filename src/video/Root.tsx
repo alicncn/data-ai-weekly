@@ -5,6 +5,7 @@ import { totalFramesFor, type EpisodeProps } from "./timeline.js";
 import "./v2/fonts.js";
 import { Episode } from "./v2/Episode.js";
 import { reelFrames, StyleReel } from "./v2/Reel.js";
+import { THUMB_H, THUMB_W, Thumbnail } from "./v2/Thumbnail.js";
 
 export const Root: React.FC = () => (
   <>
@@ -26,6 +27,15 @@ export const Root: React.FC = () => (
     height={HEIGHT}
     durationInFrames={reelFrames(FPS)}
     defaultProps={{} as Record<string, unknown>}
+  />
+  <Composition
+    id="Thumbnail"
+    component={Thumbnail as unknown as React.FC<Record<string, unknown>>}
+    fps={FPS}
+    width={THUMB_W}
+    height={THUMB_H}
+    durationInFrames={1}
+    defaultProps={{ lines: [{ text: "Data & AI" }, { text: "this week", accent: true }], logos: [], week: "" } as Record<string, unknown>}
   />
   </>
 );

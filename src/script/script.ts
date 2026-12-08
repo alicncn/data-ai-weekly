@@ -193,6 +193,7 @@ export async function writeScript(opts: ScriptOptions): Promise<Script> {
   return Script.parse({
     version: 2,
     title: draft.title,
+    ...(draft.packaging ? { packaging: draft.packaging } : {}),
     week: editorial.week,
     generatedAt: new Date().toISOString(),
     model: llm.model ?? "unknown",

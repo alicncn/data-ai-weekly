@@ -43,6 +43,15 @@ jobs:
           command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           pip install -q pillow
           for f in data/weeks/*/video/*.mp4; do python3 scripts/check_frames.py "$f" | tee -a "$GITHUB_STEP_SUMMARY" || echo "::warning::Flash frames found in $f"; done
+      # Title, description (chapters, numbered sources, terms) and thumbnail; never fails the run.
+      - name: YouTube package
+        continue-on-error: true
+        run: |
+          week="$(ls data/weeks | sort | tail -1)"
+          npm run -s package -- --week "${WEEK:-$week}"
+          cat data/weeks/*/video/package.md >> "$GITHUB_STEP_SUMMARY" || true
+        env:
+          WEEK: ${{ inputs.week }}
       # Loudness, photosensitive flashing, subtitle reading speed, contact sheets.
       # A failure here (flashing, or loudness far off) marks the run red, but the video is still uploaded.
       - name: Quality check
@@ -66,6 +75,11 @@ jobs:
             data/weeks/*/audio/narration.srt
             data/weeks/*/audio/narration.tr.srt
             data/weeks/*/video/qc.md
+            data/weeks/*/video/package.md
+            data/weeks/*/video/title.txt
+            data/weeks/*/video/description.txt
+            data/weeks/*/video/thumbnail.jpg
+            data/weeks/*/video/thumbnail-small.png
             data/weeks/*/video/sheet-*.jpg
             data/weeks/*/script.json
             data/weeks/*/script.md

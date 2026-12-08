@@ -6,6 +6,8 @@ Some checks are adapted from [Odysseus](https://github.com/shihaanhussain/odysse
 - `src/voice/audio.ts` (two-pass loudness to the platform target): from `mix.mjs`
 - `src/qc/flash.ts` (photosensitive flash check): from `qc.mjs`
 - `src/qc/captions.ts`, `src/subs/translate.ts` (subtitle and translation checks): from `captions.mjs` and `translate.mjs`
+- `src/voice/pronounce.ts` (pronunciation sheet): from `say.mjs`
+- `src/publish/package.ts`, `src/video/v2/Thumbnail.tsx` (title options, package checks, thumbnail rules): from `publish.mjs`, `thumb.mjs` and the publishing guide
 
 ```
 MIT License

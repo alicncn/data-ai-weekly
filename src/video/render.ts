@@ -4,6 +4,7 @@ import { basename, join, resolve } from "node:path";
 import { bundle } from "@remotion/bundler";
 import { ensureBrowser, renderMedia, renderStill, selectComposition } from "@remotion/renderer";
 import type { EpisodeProps } from "./timeline.js";
+import type { ThumbnailProps } from "./v2/Thumbnail.js";
 
 export interface RenderOptions {
   props: EpisodeProps;
@@ -14,6 +15,28 @@ export interface RenderOptions {
   /** Chrome / Chromium binary; Remotion downloads its own when unset. */
   browserExecutable?: string;
   log?: (msg: string) => void;
+}
+
+/** Bundle the Remotion project (with a public dir holding only what this render needs). */
+async function bundleSite(publicDir: string): Promise<string> {
+  return bundle({
+    entryPoint: resolve("src/video/index.ts"),
+    publicDir,
+    // Our sources import "./x.js" (NodeNext); let webpack find x.ts / x.tsx.
+    webpackOverride: (config) => ({
+      ...config,
+      resolve: { ...config.resolve, extensionAlias: { ".js": [".tsx", ".ts", ".js"] } },
+    }),
+  });
+}
+
+/** Render the 1280×720 YouTube thumbnail to a PNG. */
+export async function renderThumbnail(opts: { props: ThumbnailProps; outFile: string; browserExecutable?: string }): Promise<void> {
+  if (!opts.browserExecutable) await ensureBrowser();
+  const serveUrl = await bundleSite(await mkdtemp(join(tmpdir(), "daw-public-")));
+  const inputProps = opts.props as unknown as Record<string, unknown>;
+  const composition = await selectComposition({ serveUrl, id: "Thumbnail", inputProps, browserExecutable: opts.browserExecutable });
+  await renderStill({ serveUrl, composition, inputProps, frame: 0, output: opts.outFile, browserExecutable: opts.browserExecutable });
 }
 
 async function prepare(opts: RenderOptions) {
@@ -27,15 +50,7 @@ async function prepare(opts: RenderOptions) {
   } else {
     props = { ...props, audioFile: "" };
   }
-  const serveUrl = await bundle({
-    entryPoint: resolve("src/video/index.ts"),
-    publicDir,
-    // Our sources import "./x.js" (NodeNext); let webpack find x.ts / x.tsx.
-    webpackOverride: (config) => ({
-      ...config,
-      resolve: { ...config.resolve, extensionAlias: { ".js": [".tsx", ".ts", ".js"] } },
-    }),
-  });
+  const serveUrl = await bundleSite(publicDir);
   const inputProps = props as unknown as Record<string, unknown>;
   const composition = await selectComposition({ serveUrl, id: opts.composition ?? "Episode", inputProps, browserExecutable: opts.browserExecutable });
   return { serveUrl, composition, inputProps };

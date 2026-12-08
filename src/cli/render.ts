@@ -1,6 +1,7 @@
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { formatClock, FPS } from "../video/model.js";
+import { chapterList } from "../publish/package.js";
 import { loadEpisode } from "../video/props.js";
 import { renderStills, renderVideo } from "../video/render.js";
 import { planEpisode, slideCounters } from "../video/timeline.js";
@@ -39,14 +40,7 @@ const outDir = `${dir}/video`;
 await mkdir(outDir, { recursive: true });
 
 // YouTube chapters for the description: first at 0:00, each at least 10 s.
-const chapterLines: string[] = [];
-let lastSec = -10;
-for (const p of plans) {
-  const sec = Math.floor(p.from / FPS);
-  if (chapterLines.length && sec - lastSec < 10) continue;
-  chapterLines.push(`${formatClock(chapterLines.length ? sec : 0)} ${p.type === "cold-open" ? "Cold open" : p.heading}`);
-  lastSec = sec;
-}
+const chapterLines = chapterList(plans, FPS).map((c) => `${formatClock(c.seconds)} ${c.label}`);
 await writeFile(`${outDir}/chapters.txt`, chapterLines.join("\n") + "\n");
 await writeFile(`${outDir}/logos-missing.txt`, ep.missingLogos.join("\n") + "\n");
 console.log(`Chapters:\n${chapterLines.join("\n")}\n`);
