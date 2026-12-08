@@ -76,8 +76,12 @@ export function findCue(words: string[], cue: string, from = 0): number {
   return -1;
 }
 
+/** Episodes must stay under 10 minutes: the closing silence shrinks (to 0.8 s at least) to fit. */
+export const MAX_SECONDS = 599.5;
+
 export function totalFramesFor(timing: NarrationTiming): number {
-  return Math.ceil((LEAD_IN + timing.duration + TAIL) * FPS);
+  const tail = Math.min(TAIL, Math.max(0.8, MAX_SECONDS - LEAD_IN - timing.duration));
+  return Math.floor((LEAD_IN + timing.duration + tail) * FPS);
 }
 
 export function planEpisode(p: Pick<EpisodeProps, "script" | "timing" | "words">): SegmentPlan[] {
