@@ -73,6 +73,7 @@ jobs:
             data/weeks/*/audio/narration.tr.srt
             data/weeks/*/audio/timing.json
             data/weeks/*/audio/words.json
+            data/weeks/*/audio/names.txt
             data/weeks/*/editorial.json
             data/weeks/*/script.json
             data/weeks/*/script.md

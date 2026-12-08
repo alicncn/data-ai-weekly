@@ -1,0 +1,20 @@
+# How the narrator should SAY names the cloned voice may get wrong.
+# Only the voice gets the spoken form; subtitles, words.json and the video keep
+# the real spelling. Keys match whole words, case-sensitive; a key also matches
+# the start of a hyphenated word ("ONNX-Runtime"), and keeps 's and punctuation.
+#
+# Add a name after hearing it wrong in an episode; `npm run narrate` lists the
+# names it was not sure about (audio/names.txt, with their times) to listen to.
+# Write the spoken form the way you would spell it to a person.
+pronunciations:
+  arXiv: archive
+  ONNX: onyx
+  Nginx: engine x
+  PostgreSQL: postgres Q L
+  k8s: Kubernetes
+  vLLM: V L L M
+  GGUF: G G U F
+  LLMs: L L Ms
+  # Check these by ear before turning them on:
+  # Qwen: chwen
+  # Kimi: kee-mee

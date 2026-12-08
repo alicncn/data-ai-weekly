@@ -2,6 +2,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { Script } from "../script/schema.js";
 import { concatAudio, makeSilence, normalizeLoudness, probeDuration, type Loudness } from "./audio.js";
+import { type Lexicon, restoreWordTimes, toSpoken, unlistedNames } from "./pronounce.js";
 import { estimateWordTimes, toSrt, wordsToCues } from "./srt.js";
 import type { TimedWord, TtsEngine } from "./types.js";
 
@@ -22,6 +23,8 @@ export interface NarrateOptions {
   /** Output folder, e.g. data/weeks/2026-W50/audio */
   outDir: string;
   gapSeconds?: number;
+  /** Pronunciation sheet (config/pronunciations.yaml): names the voice says differently from how they are spelled. */
+  lexicon?: Lexicon;
   log?: (msg: string) => void;
   /** For tests: replaces ffmpeg/ffprobe. */
   audio?: {
@@ -56,11 +59,14 @@ export async function narrate(opts: NarrateOptions): Promise<NarrationTiming> {
   for (const [i, seg] of opts.script.segments.entries()) {
     const n = String(i + 1).padStart(2, "0");
     log(`Voicing ${n}/${opts.script.segments.length}: ${seg.heading}`);
-    const clip = await opts.tts.synthesize(seg.narration);
+    const plan = toSpoken(seg.narration, opts.lexicon ?? []);
+    if (plan.changed.length) log(`  said as written in the pronunciation sheet: ${[...new Set(plan.changed)].join(", ")}`);
+    const clip = await opts.tts.synthesize(plan.spoken);
     const file = `${dir}/seg-${n}.mp3`;
     await writeFile(file, clip.audio);
     const duration = await audio.probeDuration(file);
-    const words = clip.words.length ? clip.words : estimateWordTimes(seg.narration, duration);
+    // Times come back for the spoken text; put them back on the real spelling.
+    const words = clip.words.length ? restoreWordTimes(plan, clip.words) : estimateWordTimes(seg.narration, duration);
     const placed = words.map((w) => ({ text: w.text, start: round(Math.min(w.start, duration) + t), end: round(Math.min(w.end, duration) + t) }));
     allWords.push(...placed);
     segmentWords.push(...placed.map((w) => ({ ...w, segment: i })));
@@ -97,6 +103,21 @@ export async function narrate(opts: NarrateOptions): Promise<NarrationTiming> {
   await writeFile(`${dir}/narration.srt`, toSrt(wordsToCues(allWords)));
   // Word times in the final audio, used to start each visual beat on its cue.
   await writeFile(`${dir}/words.json`, JSON.stringify(segmentWords));
+  // Names to listen to: not on the pronunciation sheet, with where they are first said.
+  const unsure = new Map<string, number>();
+  for (const [i, seg] of opts.script.segments.entries()) {
+    for (const name of unlistedNames(seg.narration, opts.lexicon ?? [])) {
+      if (unsure.has(name)) continue;
+      const w = segmentWords.find((x) => x.segment === i && x.text.includes(name));
+      unsure.set(name, w?.start ?? segments[i]!.start);
+    }
+  }
+  const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  await writeFile(
+    `${dir}/names.txt`,
+    `# Names not on config/pronunciations.yaml: listen at these times; add any that sound wrong.\n` +
+      [...unsure].map(([n, t]) => `${clock(t)}  ${n}`).join("\n") + "\n",
+  );
   const timing: NarrationTiming = {
     week: opts.script.week,
     engine: opts.tts.name,
