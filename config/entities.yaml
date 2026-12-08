@@ -1,0 +1,47 @@
+# Logos for companies, products and technologies named in scripts.
+#
+# Lookup order for a name used in a script (node.entity):
+#   1. an entry below (name or alias, case and punctuation ignored)
+#   2. a Simple Icons brand with that title (https://simpleicons.org, CC0)
+#   3. a plain monogram badge (the video never fails for a missing logo)
+#
+# logo:  si:<slug>            a Simple Icons logo
+#        file:<path>          an SVG in this repo (official logo from the brand's press page)
+#        same-as:<name>       use another entry's logo (products of a company)
+# Logos are shown unmodified, in white inside the badge, only when the brand is discussed.
+
+entities:
+  - name: AWS
+    aliases: [Amazon Web Services]
+    logo: file:assets/logos/aws.svg
+  - name: Amazon
+    logo: file:assets/logos/amazon.svg
+  - { name: Amazon Athena, aliases: [Athena], logo: "same-as:AWS" }
+  - { name: Amazon Aurora, aliases: [Aurora, Aurora PostgreSQL], logo: "same-as:AWS" }
+  - { name: Amazon S3, aliases: [S3, S3 Tables, Amazon S3 Tables], logo: "same-as:AWS" }
+  - { name: Amazon Redshift, aliases: [Redshift], logo: "same-as:AWS" }
+  - { name: Amazon Bedrock, aliases: [Bedrock], logo: "same-as:AWS" }
+  - { name: Amazon Ergo, aliases: [Ergo], logo: "same-as:Amazon" }
+  - name: Microsoft
+    logo: file:assets/logos/microsoft.svg
+  - name: Microsoft Azure
+    aliases: [Azure, Azure HorizonDB, HorizonDB]
+    logo: file:assets/logos/azure.svg
+  - name: OpenAI
+    aliases: [GPT, ChatGPT, Codex]
+    logo: file:assets/logos/openai.svg
+  - name: Apache Iceberg
+    aliases: [Iceberg]
+    logo: file:assets/logos/iceberg.svg
+  - { name: Anthropic, logo: "si:anthropic" }
+  - { name: Claude, aliases: [Claude Code], logo: "si:claude" }
+  - { name: Google, aliases: [Google Research, Google DeepMind, DeepMind], logo: "si:google" }
+  - { name: Google Gemini, aliases: [Gemini, Gemini API], logo: "si:googlegemini" }
+  - { name: Google BigQuery, aliases: [BigQuery], logo: "si:googlebigquery" }
+  - { name: Qwen, aliases: [Qwen 4, Alibaba Qwen], logo: "si:qwen" }
+  - { name: Alibaba, aliases: [Alibaba Cloud], logo: "si:alibabacloud" }
+  - { name: Kimi, aliases: [Kimi K3, Kimi K3.1 Pro, Moonshot AI], logo: "si:kimi" }
+  - { name: Hugging Face, logo: "si:huggingface" }
+  - { name: DuckDB, logo: "si:duckdb" }
+  - { name: PostgreSQL, aliases: [Postgres], logo: "si:postgresql" }
+  - { name: llama.cpp, aliases: [llamacpp], logo: "si:ollama" }
