@@ -1,17 +1,18 @@
 import React from "react";
 import { Composition } from "remotion";
-import { FPS, HEIGHT, WIDTH, totalFrames, type VideoProps } from "./model.js";
-import { Weekly } from "./Weekly.js";
+import { FPS, HEIGHT, WIDTH } from "./model.js";
+import { totalFramesFor, type EpisodeProps } from "./timeline.js";
+import { Episode } from "./v2/Episode.js";
 
 export const Root: React.FC = () => (
   <Composition
-    id="Weekly"
-    component={Weekly as unknown as React.FC<Record<string, unknown>>}
+    id="Episode"
+    component={Episode as unknown as React.FC<Record<string, unknown>>}
     fps={FPS}
     width={WIDTH}
     height={HEIGHT}
     durationInFrames={FPS * 10}
     defaultProps={{} as Record<string, unknown>}
-    calculateMetadata={({ props }) => ({ durationInFrames: totalFrames((props as unknown as VideoProps).timing) })}
+    calculateMetadata={({ props }) => ({ durationInFrames: totalFramesFor((props as unknown as EpisodeProps).timing) })}
   />
 );

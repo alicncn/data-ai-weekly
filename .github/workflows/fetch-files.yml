@@ -1,0 +1,45 @@
+name: Fetch files for review
+
+# Prints files from another run's artifact into this run's log (gzip +
+# base64), so they can be read where artifact downloads are blocked.
+# No secrets, no Claude or Fish Audio calls.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Run ID whose artifact to read"
+        required: true
+      pattern:
+        description: "Artifact name pattern (e.g. script-*)"
+        required: true
+      files:
+        description: "Space-separated globs inside the artifact (e.g. */script.json */editorial.json)"
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          pattern: ${{ inputs.pattern }}
+          merge-multiple: true
+          path: art
+      - name: Print files
+        working-directory: art
+        env:
+          FILES: ${{ inputs.files }}
+        run: |
+          for f in $FILES; do
+            echo "=====BEGIN $f"
+            gzip -9c "$f" | base64 -w 0
+            echo
+            echo "=====END $f"
+          done

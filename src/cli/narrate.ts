@@ -1,4 +1,5 @@
-import { readdir, readFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { Script } from "../script/schema.js";
 import { FishAudio, resolveVoiceId } from "../voice/fishAudio.js";
@@ -11,6 +12,8 @@ const { values } = parseArgs({
     voice: { type: "string", default: process.env.FISH_VOICE ?? "data-ai-weekly" },
     model: { type: "string", default: process.env.FISH_MODEL ?? "s3-pro" },
     speed: { type: "string", default: "1" },
+    /** Voice only these segments (comma-separated, 0-based) into <week>-sample, for a cheap test. */
+    segments: { type: "string" },
   },
 });
 
@@ -18,8 +21,18 @@ const apiKey = process.env.FISH_API_KEY?.trim();
 if (!apiKey) throw new Error("FISH_API_KEY is not set");
 const week = values.week ?? (await readdir(values.data)).filter((d) => /^\d{4}-W\d{2}$/.test(d)).sort().at(-1);
 if (!week) throw new Error(`No week in ${values.data}`);
-const dir = `${values.data}/${week}`;
-const script = Script.parse(JSON.parse(await readFile(`${dir}/script.json`, "utf8")));
+let dir = `${values.data}/${week}`;
+let script = Script.parse(JSON.parse(await readFile(`${dir}/script.json`, "utf8")));
+if (values.segments) {
+  const keep = values.segments.split(",").map((x) => Number(x.trim()));
+  const sample = `${dir}-sample`;
+  await mkdir(sample, { recursive: true });
+  script = { ...script, segments: script.segments.filter((_, i) => keep.includes(i)) };
+  await writeFile(`${sample}/script.json`, JSON.stringify(script, null, 2));
+  if (existsSync(`${dir}/editorial.json`)) await copyFile(`${dir}/editorial.json`, `${sample}/editorial.json`);
+  console.log(`Sample: segments ${keep.join(", ")} → ${sample}`);
+  dir = sample;
+}
 
 const voiceId = await resolveVoiceId(apiKey, values.voice);
 console.log(`Voice "${values.voice}" → ${voiceId} (model ${values.model})`);

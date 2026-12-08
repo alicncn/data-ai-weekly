@@ -43,6 +43,7 @@ export async function narrate(opts: NarrateOptions): Promise<NarrationTiming> {
 
   const clips: string[] = [];
   const allWords: TimedWord[] = [];
+  const segmentWords: (TimedWord & { segment: number })[] = [];
   const segments: NarrationTiming["segments"] = [];
   const silence = `${dir}/silence.mp3`;
   await audio.makeSilence(silence, gap);
@@ -56,7 +57,9 @@ export async function narrate(opts: NarrateOptions): Promise<NarrationTiming> {
     await writeFile(file, clip.audio);
     const duration = await audio.probeDuration(file);
     const words = clip.words.length ? clip.words : estimateWordTimes(seg.narration, duration);
-    allWords.push(...words.map((w) => ({ text: w.text, start: Math.min(w.start, duration) + t, end: Math.min(w.end, duration) + t })));
+    const placed = words.map((w) => ({ text: w.text, start: round(Math.min(w.start, duration) + t), end: round(Math.min(w.end, duration) + t) }));
+    allWords.push(...placed);
+    segmentWords.push(...placed.map((w) => ({ ...w, segment: i })));
     segments.push({
       index: i + 1,
       heading: seg.heading,
@@ -78,6 +81,8 @@ export async function narrate(opts: NarrateOptions): Promise<NarrationTiming> {
   await audio.concatAudio(clips, out, `${dir}/concat.txt`);
   const duration = await audio.probeDuration(out);
   await writeFile(`${dir}/narration.srt`, toSrt(wordsToCues(allWords)));
+  // Word times in the final audio, used to start each visual beat on its cue.
+  await writeFile(`${dir}/words.json`, JSON.stringify(segmentWords));
   const timing: NarrationTiming = { week: opts.script.week, engine: opts.tts.name, file: "narration.mp3", duration: round(duration), gapSeconds: gap, segments };
   await writeFile(`${dir}/timing.json`, JSON.stringify(timing, null, 2));
   return timing;

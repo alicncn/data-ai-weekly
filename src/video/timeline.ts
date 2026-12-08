@@ -1,0 +1,207 @@
+import type { Beat, Script } from "../script/schema.js";
+import type { NarrationTiming } from "../voice/narrate.js";
+import { FPS, LEAD_IN, TAIL } from "./model.js";
+
+/**
+ * Pure timing and layout for the v2 episode: when each beat starts (its cue
+ * word in the voice), how long it stays, and where graph nodes sit. No React
+ * here, so it is unit-tested.
+ */
+
+export interface SegWord { segment: number; text: string; start: number; end: number }
+
+export interface SourceInfo {
+  url: string;
+  title: string;
+  sourceName: string;
+  domain: string;
+  path: string;
+  publishedAt?: string;
+  summary?: string;
+}
+
+export type LogoData =
+  | { kind: "path"; path: string; viewBox: string; title: string }
+  | { kind: "svg"; svg: string; title: string }
+  | { kind: "monogram"; text: string; title: string };
+
+export interface EpisodeProps {
+  script: Script;
+  timing: NarrationTiming;
+  words: SegWord[];
+  audioFile: string;
+  dateRange?: string;
+  sources: Record<string, SourceInfo>;
+  /** Keyed by the entity name used in the script. */
+  logos: Record<string, LogoData>;
+  /** Keyed by the icon word used in the script; inner SVG markup (24x24). */
+  icons: Record<string, string>;
+}
+
+export interface TimedBeat { beat: Beat; index: number; from: number; durationInFrames: number }
+
+export interface NodeBox { id: string; x: number; y: number; w: number; h: number; card: boolean }
+export interface GraphLayout { nodes: Record<string, NodeBox> }
+
+export interface SegmentPlan {
+  index: number;
+  type: Script["segments"][number]["type"];
+  heading: string;
+  label: string;
+  from: number;
+  durationInFrames: number;
+  /** Main visuals, back to back. A "chapter" beat fills any gap before the first cue. */
+  beats: TimedBeat[];
+  /** Term bubbles drawn over the main visual. */
+  overlays: TimedBeat[];
+  graph?: GraphLayout;
+}
+
+export const TERM_SECONDS = 5;
+/** Shorter gaps before the first cue are absorbed into the first beat. */
+const MIN_CHAPTER_SECONDS = 1.2;
+
+export const normWord = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+/** Index of the first word of `cue` in `words`, searching from `from`; -1 if absent. */
+export function findCue(words: string[], cue: string, from = 0): number {
+  const want = cue.split(/\s+/).map(normWord).filter(Boolean);
+  if (!want.length) return -1;
+  outer: for (let i = from; i <= words.length - want.length; i++) {
+    for (let j = 0; j < want.length; j++) if (words[i + j] !== want[j]) continue outer;
+    return i;
+  }
+  return -1;
+}
+
+export function totalFramesFor(timing: NarrationTiming): number {
+  return Math.ceil((LEAD_IN + timing.duration + TAIL) * FPS);
+}
+
+const LABELS: Record<string, string> = { "cold-open": "This week", intro: "Data & AI Weekly", brief: "Brief", "quick-hits": "Quick hits", paper: "Paper", outro: "Wrap-up" };
+
+export function planEpisode(p: Pick<EpisodeProps, "script" | "timing" | "words">): SegmentPlan[] {
+  const total = totalFramesFor(p.timing);
+  const sec = (s: number) => Math.round((LEAD_IN + s) * FPS);
+  const storyCount = p.script.segments.filter((s) => s.type === "story").length;
+  let storyNo = 0;
+
+  return p.script.segments.map((seg, i): SegmentPlan => {
+    const t = p.timing.segments[i];
+    if (!t) throw new Error(`No timing for segment ${i} (${seg.heading})`);
+    const next = p.timing.segments[i + 1];
+    const from = i === 0 ? 0 : sec(t.start);
+    const to = next ? sec(next.start) : total;
+    if (seg.type === "story") storyNo++;
+    const label = seg.type === "story" ? `Story ${storyNo} of ${storyCount}` : LABELS[seg.type] ?? seg.type;
+
+    // Cue times from the voice's word timings (or spread over the segment).
+    const words = p.words.filter((w) => w.segment === i);
+    const tokens = words.map((w) => normWord(w.text));
+    let cursor = 0;
+    const timed = seg.beats.map((beat, index) => {
+      const at = findCue(tokens, beat.cue, cursor);
+      let start: number;
+      if (at >= 0) {
+        cursor = at + 1;
+        start = sec(words[at]!.start);
+      } else {
+        const pos = Math.max(0, seg.narration.toLowerCase().indexOf(beat.cue.toLowerCase()));
+        start = Math.round(from + ((to - from) * pos) / Math.max(1, seg.narration.length));
+      }
+      return { beat, index, start: Math.min(Math.max(start, from), to - 1) };
+    });
+
+    const main = timed.filter((b) => b.beat.kind !== "term").sort((a, b) => a.start - b.start);
+    const beats: TimedBeat[] = [];
+    if (!main.length || main[0]!.start - from >= MIN_CHAPTER_SECONDS * FPS) {
+      beats.push({ beat: { cue: "", kind: "headline" }, index: -1, from, durationInFrames: (main[0]?.start ?? to) - from });
+    } else {
+      main[0]!.start = from;
+    }
+    main.forEach((b, k) => {
+      const end = main[k + 1]?.start ?? to;
+      if (end > b.start) beats.push({ beat: b.beat, index: b.index, from: b.start, durationInFrames: end - b.start });
+    });
+
+    const overlays = timed
+      .filter((b) => b.beat.kind === "term")
+      .map((b) => ({ beat: b.beat, index: b.index, from: b.start, durationInFrames: Math.max(1, Math.min(TERM_SECONDS * FPS, to - b.start)) }));
+
+    const graphBeats = seg.beats.filter((b) => b.kind === "graph");
+    return {
+      index: i, type: seg.type, heading: seg.heading, label, from, durationInFrames: Math.max(1, to - from), beats, overlays,
+      ...(graphBeats.length ? { graph: layoutGraph(graphBeats) } : {}),
+    };
+  });
+}
+
+export const PILL = { w: 380, h: 80 };
+export const CARD = { w: 460, h: 160 };
+const AREA = { x0: 170, x1: 1750, y0: 230, y1: 880 };
+
+/**
+ * Layered left-to-right layout of every node a segment's graph beats add, so
+ * nodes keep their place as the diagram builds up.
+ */
+export function layoutGraph(beats: Beat[]): GraphLayout {
+  const order: string[] = [];
+  const card = new Map<string, boolean>();
+  const edges: [string, string][] = [];
+  for (const b of beats) {
+    for (const n of b.nodes ?? []) {
+      if (!order.includes(n.id)) order.push(n.id);
+      if (n.value) card.set(n.id, true);
+    }
+    for (const e of b.edges ?? []) edges.push([e.from, e.to]);
+  }
+  for (const [a, b] of edges) for (const id of [a, b]) if (!order.includes(id)) order.push(id);
+
+  // Longest-path layering; edges that would go backwards in order are ignored (no cycles).
+  const layer = new Map(order.map((id) => [id, 0]));
+  for (let pass = 0; pass < order.length; pass++) {
+    for (const [a, b] of edges) {
+      if (order.indexOf(a) >= order.indexOf(b)) continue;
+      const want = layer.get(a)! + 1;
+      if (layer.get(b)! < want) layer.set(b, want);
+    }
+  }
+  // A graph with no edges reads better as a column per two nodes than one long row.
+  if (!edges.length) order.forEach((id, k) => layer.set(id, Math.floor(k / 2)));
+
+  const layers = Math.max(...layer.values()) + 1;
+  const nodes: Record<string, NodeBox> = {};
+  for (let l = 0; l < layers; l++) {
+    const ids = order.filter((id) => layer.get(id) === l);
+    const cx = layers === 1 ? (AREA.x0 + AREA.x1) / 2 : AREA.x0 + ((AREA.x1 - AREA.x0) * (l + 0.5)) / layers;
+    const rowH = (AREA.y1 - AREA.y0) / Math.max(ids.length, 1);
+    ids.forEach((id, k) => {
+      const size = card.get(id) ? CARD : PILL;
+      const cy = ids.length === 1 ? (AREA.y0 + AREA.y1) / 2 : AREA.y0 + rowH * (k + 0.5);
+      nodes[id] = { id, x: Math.round(cx - size.w / 2), y: Math.round(cy - size.h / 2), w: size.w, h: size.h, card: !!card.get(id) };
+    });
+  }
+  return { nodes };
+}
+
+/** Graph state when beat `upTo` (index into segment beats) is on screen. */
+export function graphState(seg: Script["segments"][number], upTo: number) {
+  const nodes: (NonNullable<Beat["nodes"]>[number] & { addedAt: number })[] = [];
+  const edges: (NonNullable<Beat["edges"]>[number] & { addedAt: number })[] = [];
+  let focus: string | undefined;
+  seg.beats.forEach((b, k) => {
+    if (k > upTo || b.kind !== "graph") return;
+    for (const n of b.nodes ?? []) {
+      const at = nodes.findIndex((x) => x.id === n.id);
+      if (at >= 0) nodes[at] = { ...nodes[at]!, ...n };
+      else nodes.push({ ...n, addedAt: k });
+    }
+    for (const e of b.edges ?? []) {
+      const at = edges.findIndex((x) => x.from === e.from && x.to === e.to);
+      if (at >= 0) edges[at] = { ...edges[at]!, ...e, addedAt: k };
+      else edges.push({ ...e, addedAt: k });
+    }
+    focus = b.focus ?? b.nodes?.at(-1)?.id ?? focus;
+  });
+  return { nodes, edges, focus };
+}
