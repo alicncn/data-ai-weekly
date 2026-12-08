@@ -167,7 +167,7 @@ export async function renderChunked(opts: RenderOptions & {
 
   // Join the pieces (same encoder settings, so no re-encode), then add the voice.
   const list = join(opts.chunkDir, "concat.txt");
-  await writeFile(list, records.map((r) => `file '${join(opts.chunkDir, r.file).replace(/'/g, "'\\''")}'`).join("\n"));
+  await writeFile(list, records.map((r) => `file '${resolve(opts.chunkDir, r.file).replace(/'/g, "'\\''")}'`).join("\n"));
   const joined = join(opts.chunkDir, "joined.mp4");
   await run("ffmpeg", ["-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", list, "-c", "copy", joined]);
   const totalFrames = records.reduce((n, r) => n + r.frames, 0);
