@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { writeFile } from "node:fs/promises";
+import { rename, rm, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
@@ -79,13 +79,19 @@ export async function normalizeLoudness(input: string, out: string): Promise<{ b
   ]);
   let after = await measureLoudness(out);
   // Linear mode cannot reach the target when that would push peaks over the
-  // limit (quiet voice with sharp peaks): then let loudnorm work dynamically.
-  if (Math.abs(after.integrated - t.integrated) > 0.5) {
+  // limit (quiet voice with sharp peaks): then add the missing gain to the
+  // normalized file and let a fast limiter catch the few peaks.
+  // A limiter that catches many peaks lowers the loudness a little, so repeat a few times.
+  for (let k = 0; k < 3 && Math.abs(after.integrated - t.integrated) > 0.5; k++) {
+    const prev = `${out}.prev.mp3`;
+    await rename(out, prev);
     await run("ffmpeg", [
-      "-y", "-v", "error", "-i", input,
-      "-af", `${pre},loudnorm=I=${t.integrated}:TP=${t.truePeak}:LRA=${t.range}:${measured}:linear=false`,
+      "-y", "-v", "error", "-i", prev,
+      // Plain gain to the target, with a limiter holding peaks half a dB under the ceiling.
+      "-af", `volume=${(t.integrated - after.integrated).toFixed(2)}dB,alimiter=limit=${Math.pow(10, (t.truePeak - 0.5) / 20).toFixed(4)}:level=false:attack=2:release=40`,
       "-ac", "1", "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "192k", out,
     ]);
+    await rm(prev, { force: true });
     after = await measureLoudness(out);
   }
   return { before, after };
