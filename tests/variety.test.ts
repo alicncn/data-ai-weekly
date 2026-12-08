@@ -43,3 +43,19 @@ describe("numbers on screen", () => {
     expect(cleanBeats([clip], ["https://a.test/1"], "the GPU").dropped[0]).toContain("belong in the intro");
   });
 });
+
+import { capEmphasis } from "../src/script/variety.js";
+
+describe("emphasis limits", () => {
+  it("keeps kinetic text for numbers only, and few of it", () => {
+    const k = (text: string) => b("kinetic", { lines: [{ text }] });
+    const { segments, dropped } = capEmphasis([{ heading: "A", beats: [k("Vendor claims"), k("1.1 trillion"), k("626 GB"), k("55B active")] }]);
+    expect(segments[0]!.beats.map((x) => x.lines![0]!.text)).toEqual(["1.1 trillion", "626 GB"]);
+    expect(dropped).toHaveLength(2);
+  });
+
+  it("drops before-after next to a concept, and stat cards that repeat numbers", () => {
+    const seg = { heading: "A", beats: [b("concept", { concept: { name: "moe" } }), b("before-after"), b("model-card", { rows: [{ k: "Total", v: "1.1T" }] }), b("stat", { stats: [{ label: "total", value: 1.1 }] })] };
+    expect(capEmphasis([seg]).segments[0]!.beats.map((x) => x.kind)).toEqual(["concept", "model-card"]);
+  });
+});

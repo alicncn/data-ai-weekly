@@ -3,7 +3,7 @@ import { AbsoluteFill, Audio, Sequence, staticFile } from "remotion";
 import type { Beat } from "../../script/schema.js";
 import { FPS, LEAD_IN } from "../model.js";
 import { frontPageItems, planEpisode, type EpisodeProps, type SegmentPlan, type TimedBeat } from "../timeline.js";
-import { BatchingNoise, CacheTTL, EngineSwap, FocusZoom, MoERouting, Quantization, ZeroETL } from "./concepts.js";
+import { BatchingNoise, CacheTTL, EngineSwap, MoERouting, Quantization, ZeroETL } from "./concepts.js";
 import { FrontPage } from "./FrontPage.js";
 import { GraphScene } from "./GraphScene.js";
 import { Backdrop, Drift, Shot, type BackdropKind, type Cut } from "./motion.js";
@@ -65,7 +65,8 @@ const BeatView: React.FC<{ plan: SegmentPlan; tb: TimedBeat; props: EpisodeProps
     case "graph":
       return plan.graph ? <GraphScene seg={seg} beatIndex={tb.index} layout={plan.graph} props={props} durationInFrames={tb.durationInFrames} /> : null;
     case "source-page":
-      return b.zoom ? <FocusZoom x={620} y={430} at={30} to={1.8}><SourcePageScene beat={b} props={props} /></FocusZoom> : <SourcePageScene beat={b} props={props} />;
+      // The whole window stays in view: zooming in read like a glitch.
+      return <SourcePageScene beat={b} props={props} />;
     case "headline":
       return <HeadlineScene beat={b} props={props} />;
     case "quote":
@@ -136,7 +137,7 @@ export const Episode: React.FC<EpisodeProps> = (props) => {
               return (
                 <Sequence key={k} from={tb.from - plan.from} durationInFrames={d} name={`${tb.beat.kind} ${tb.beat.cue}`}>
                   <Shot d={d} cutIn={hold && graphRun(prev) ? "cut" : cutIn} cutOut={cutOut} overlap={hold ? 1 : OVERLAP}>
-                    <Drift kind={plan.type === "intro" || tb.beat.kind === "graph" ? "none" : (["push", "pan", "tilt"] as const)[k % 3]!} d={d}>
+                    <Drift kind={plan.type === "intro" || ["graph", "source-page"].includes(tb.beat.kind) ? "none" : (["push", "pan", "tilt"] as const)[k % 3]!} d={d}>
                       <BeatView plan={plan} tb={tb} props={props} />
                     </Drift>
                   </Shot>

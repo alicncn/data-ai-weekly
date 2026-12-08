@@ -22,7 +22,7 @@ export const SourcePageScene: React.FC<{ beat: Beat; props: EpisodeProps }> = ({
   const s = props.sources[beat.sourceUrl ?? ""];
   const win = useAppear(0, 60);
   if (!s) return null;
-  const zoom = interpolate(frame, [0, 240], [1, 1.06], { extrapolateRight: "clamp" });
+  const zoom = interpolate(frame, [0, 240], [1, 1.02], { extrapolateRight: "clamp" });
   const summary = clip(s.summary ?? "", 330);
   const highlightInTitle = beat.highlight && s.title.toLowerCase().includes(beat.highlight.toLowerCase());
   return (

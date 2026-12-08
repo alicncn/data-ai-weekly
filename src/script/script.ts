@@ -3,7 +3,7 @@ import type { EditorialResult } from "../editorial/schema.js";
 import { SCRIPT_SYSTEM } from "./prompts.js";
 import { Script, ScriptDraft, type Beat } from "./schema.js";
 import { checkCues, checkTone } from "./tone.js";
-import { checkVariety, ungroundedNumbers } from "./variety.js";
+import { capEmphasis, checkVariety, ungroundedNumbers } from "./variety.js";
 
 export interface ScriptOptions {
   llm: Llm & { model?: string };
@@ -168,7 +168,7 @@ export async function writeScript(opts: ScriptOptions): Promise<Script> {
   // Segments may only cite URLs from the editorial (traceable references).
   const known = new Set(Object.values(editorial.references).map((r) => r.url));
   const warnings = [...problems];
-  const segments = draft.segments.map((s) => {
+  const cleaned = draft.segments.map((s) => {
     const unknown = s.references.filter((u) => !known.has(u));
     if (unknown.length) warnings.push(`"${s.heading}" cited URLs outside the plan (removed): ${unknown.join(", ")}`);
     const refs = s.references.filter((u) => known.has(u));
@@ -185,6 +185,9 @@ export async function writeScript(opts: ScriptOptions): Promise<Script> {
     const words = countWords(s.narration);
     return { ...s, beats, references: refs, words, estimatedSeconds: Math.round((words / wpm) * 60) };
   });
+  const capped = capEmphasis(cleaned);
+  if (capped.dropped.length) warnings.push(`emphasis trimmed: ${capped.dropped.join("; ")}`);
+  const segments = capped.segments;
   const totalWords = segments.reduce((n, s) => n + s.words, 0);
 
   return Script.parse({

@@ -44,14 +44,14 @@ Each segment has beats: what the screen shows while the narration plays. A beat 
 The intro's beats are only clipping beats: one per story and the paper, cue = the words that name it, sourceUrl = that story's primary link.
 
 Beat kinds (entity = a company, product or technology as commonly written, e.g. "Amazon Athena", "DuckDB", "Apache Iceberg", "Hugging Face", "Qwen", "Claude", "OpenAI", so its logo can be shown):
-- source-page: the source page redrawn in a browser window. sourceUrl = one of the segment's references; highlight = an exact phrase from that source's title or summary as given in the plan; zoom true pushes in on the phrase.
+- source-page: the source page redrawn in a browser window. sourceUrl = one of the segment's references; highlight = an exact phrase from that source's title or summary as given in the plan.
 - headline: a clean card with title (short, factual) and a source line. sourceUrl required; highlight optional (exact words of the title).
 - quote: quote.text must be an exact sentence from a page you read; quote.speaker who said it; sourceUrl required.
 - post: an announcement redrawn on a phone. quote.text = an exact sentence from the source, quote.speaker = the publisher; sourceUrl and highlight (exact words of the text); title = a short line shown beside the phone.
-- kinetic: 1-3 short lines (2-4 words each) that slam onto the screen, e.g. a striking number. accent: true on the one to colour. Great for cold opens and big numbers.
+- kinetic: 1-2 short lines that slam onto the screen. Only for one genuinely striking number (e.g. "1.1 trillion parameters"); never for opinions, slogans or takeaways. At most 2 in the whole episode. accent: true on the number.
 - clash: two logos meet. left, right = entities; mode "join" (combined, e.g. DuckDB inside Athena) or "vs" (rivals); title = one-line caption.
 - flow: 2-4 nodes (label, entity or icon) in a row with data streaming between them; title = one-line caption. For pipelines and data moving.
-- before-after: split screen. before and after each have a title and 2-3 short steps; the old side gets struck out.
+- before-after: split screen. before and after each have a title and 2-3 short steps; the old side gets struck out. Only for a real change in how something works (not for advice), never in a segment that already has a concept or flow, at most 2 per episode.
 - bars: 2-5 ranked values (label, value, entity, highlight on the one that matters); title; unit like "%".
 - timeline: 2-5 dated events (date like "1 Dec", label, entity); title.
 - model-card: title = model name; entity; tag (e.g. licence); rows of 3-6 specs (k, v).
@@ -59,14 +59,15 @@ Beat kinds (entity = a company, product or technology as commonly written, e.g. 
 - concept: a ready-made explainer animation; concept.name and its fields:
   moe (mixture of experts: experts, active, total, activeLabel), quantization (steps: formats with bits, biggest first), batching-noise (runs, same, stat: why identical requests give different outputs), cache-ttl (a and b: name, minutes, entity; gapMinutes), zero-etl (from, to, middle: the step that goes away), engine-swap (service, oldEngine, newEngine, gain). caption = one short line.
 - graph: a diagram of glowing nodes that builds up beat by beat within the segment. Each graph beat ADDS nodes and edges (at most 6 nodes per segment in total) and sets focus to the node being talked about. node.entity for logos; node.icon = a generic icon word for concepts (database, cpu, lock, document, user, cloud, chart, code, clock, gpu). tone: good for the new or better thing, risk for the problem or the old way. value: a short card value like "55B active". edge.state "cut" shows a link going away, "new" a new one.
-- stat: 1-3 numbers counting up. value is the number, prefix/suffix the text around it ("up to", "x", "%", "B"). note says whose claim it is ("AWS claim").
+- stat: 1-3 numbers counting up (at most one per segment and 3 per episode; never repeat numbers another beat already shows). value is the number, prefix/suffix the text around it ("up to", "x", "%", "B"). note says whose claim it is ("AWS claim").
 - compare: 2-3 entities side by side with their values (stats with entity set).
 - term: show one of the segment's terms as an explainer bubble at the moment it is mentioned.
 
 VARIETY (checked automatically)
 - Never the same kind three times in a row. Graph beats are at most a third of all beats.
-- Each story uses at least 4 different kinds, including at least one animated explainer (concept, flow, before-after, clash, bars, timeline, stack or model-card). Use a concept animation wherever one of the six fits.
-- Stories open differently (for example clash, kinetic, source-page, post).
+- Emphasis must stay rare: highlight only what really matters. Prefer calm visuals (source-page, headline, flow, clash, concept, graph) and save kinetic, stat and before-after for the few moments that need them.
+- Each story uses at least 3 different kinds, including at least one animated explainer (concept, flow, before-after, clash, bars, timeline, stack or model-card). Use a concept animation wherever one of the six fits.
+- Stories open differently (for example clash, source-page, post, headline).
 - Every number on screen must be one the narrator says or the plan's sources state. Never invent dates, numbers or specs to fill a visual; pick a different kind instead.
 
 OUTPUT

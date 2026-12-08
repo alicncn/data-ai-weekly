@@ -43,7 +43,7 @@ export const KineticText: React.FC<{ lines: { text: string; accent?: boolean; sm
           <div
             key={i}
             style={{
-              fontFamily: T.display, fontWeight: 800, fontSize: l.small ? 54 : 150, lineHeight: 1, letterSpacing: "-0.02em", textTransform: "uppercase",
+              fontFamily: T.display, fontWeight: 700, fontSize: l.small ? 54 : 128, lineHeight: 1.05, letterSpacing: "-0.02em",
               color: l.accent ? "transparent" : T.ink,
               backgroundImage: l.accent ? "linear-gradient(90deg, #8B6CFF, #3FD3C1)" : undefined,
               WebkitBackgroundClip: l.accent ? "text" : undefined, backgroundClip: l.accent ? "text" : undefined,

@@ -4,7 +4,7 @@ import type { Beat, ScriptDraft } from "./schema.js";
  * Visual variety rules, checked in code like the tone rules:
  * - the same kind at most twice in a row,
  * - graphs at most a third of an episode's visuals,
- * - each main story uses at least 4 kinds, one of them an animated explainer,
+ * - each main story uses at least 3 kinds, one of them an animated explainer,
  * - stories don't all open the same way.
  */
 
@@ -26,7 +26,7 @@ export function checkVariety(d: ScriptDraft): string[] {
     }
     if (s.type === "story") {
       const kinds = new Set(bs.map((b) => b.kind));
-      if (kinds.size < 4) issues.push(`"${s.heading}": only ${kinds.size} kinds of visuals (use at least 4)`);
+      if (kinds.size < 3) issues.push(`"${s.heading}": only ${kinds.size} kinds of visuals (use at least 3)`);
       if (!bs.some((b) => b.kind !== "graph" && EXPLAINERS.includes(b.kind))) issues.push(`"${s.heading}": no animated explainer (concept, flow, before-after, clash, bars, timeline, stack or model-card)`);
     }
   }
@@ -71,4 +71,47 @@ export function numbersIn(text: string): Set<string> {
 export function ungroundedNumbers(b: Beat, evidence: string): string[] {
   const known = numbersIn(evidence);
   return shownNumbers(b).filter((n) => !known.has(n) && !known.has(String(Number(n))));
+}
+
+/** How often the loud kinds may appear in one episode (they read as amateur when overused). */
+export const CAPS = { kinetic: 2, "before-after": 2, stat: 3 } as const;
+
+/**
+ * Trim loud visuals so emphasis stays rare (applied to new scripts and, at
+ * render time, to older ones):
+ * - kinetic text only for a number, at most CAPS.kinetic per episode;
+ * - before-after not where a concept or flow already shows the change, at most CAPS["before-after"];
+ * - stat/compare not when another beat of the segment already shows the same numbers,
+ *   at most one per segment and CAPS.stat per episode.
+ * Returns the trimmed segments and what was dropped.
+ */
+export function capEmphasis<S extends { heading: string; beats: Beat[] }>(segments: S[]): { segments: S[]; dropped: string[] } {
+  const dropped: string[] = [];
+  let kinetic = 0, ba = 0, stats = 0;
+  const out = segments.map((s) => {
+    let segStats = 0;
+    const beats = s.beats.filter((b, i) => {
+      let why = "";
+      if (b.kind === "kinetic") {
+        if (!(b.lines ?? []).some((l) => /\d/.test(l.text))) why = "kinetic text without a number";
+        else if (kinetic >= CAPS.kinetic) why = `more than ${CAPS.kinetic} kinetic beats`;
+        else kinetic++;
+      } else if (b.kind === "before-after") {
+        if (s.beats.some((x) => x.kind === "flow" || x.kind === "concept")) why = "before-after where a concept or flow already shows the change";
+        else if (ba >= CAPS["before-after"]) why = `more than ${CAPS["before-after"]} before-after beats`;
+        else ba++;
+      } else if (b.kind === "stat" || b.kind === "compare") {
+        const mine = shownNumbers(b);
+        const elsewhere = new Set(s.beats.filter((_, j) => j !== i).flatMap(shownNumbers));
+        if (mine.length && mine.every((n) => elsewhere.has(n))) why = "numbers already shown in this segment";
+        else if (segStats >= 1) why = "more than one stat card in a segment";
+        else if (stats >= CAPS.stat) why = `more than ${CAPS.stat} stat cards`;
+        else { segStats++; stats++; }
+      }
+      if (why) dropped.push(`"${s.heading}" ${b.kind} "${b.cue}": ${why}`);
+      return !why;
+    });
+    return { ...s, beats };
+  });
+  return { segments: out, dropped };
 }

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { EditorialResult } from "../editorial/schema.js";
 import { Script } from "../script/schema.js";
+import { capEmphasis } from "../script/variety.js";
 import type { NarrationTiming } from "../voice/narrate.js";
 import { estimateWordTimes } from "../voice/srt.js";
 import { LogoRegistry, lucideIcon } from "./logos.js";
@@ -26,7 +27,8 @@ export function estimatedTiming(script: Script, wpm = 120, gap = 0.6): { timing:
 export function loadEpisode(dir: string, dateRange?: string): LoadedEpisode {
   const parsed = Script.parse(JSON.parse(readFileSync(`${dir}/script.json`, "utf8")));
   // Terminal beats are off: their code can't be checked against the sources.
-  const script = { ...parsed, segments: parsed.segments.map((s) => ({ ...s, beats: s.beats.filter((b) => b.kind !== "terminal") })) };
+  // Older scripts get the same emphasis limits as new ones.
+  const script = { ...parsed, segments: capEmphasis(parsed.segments.map((s) => ({ ...s, beats: s.beats.filter((b) => b.kind !== "terminal") }))).segments };
   const editorial = existsSync(`${dir}/editorial.json`) ? EditorialResult.parse(JSON.parse(readFileSync(`${dir}/editorial.json`, "utf8"))) : undefined;
 
   let timing: NarrationTiming, words: SegWord[], estimated = false;
