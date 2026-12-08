@@ -27,6 +27,8 @@ export const SceneKind = z.enum([
   "post", // a redrawn post or announcement on a phone
   "clash", // two logos colliding ("vs") or locking together ("+")
   "concept", // a ready-made concept animation (see Concept)
+  "embedding", // a rotating 3D cloud of clustered points; a query lands among its nearest neighbours
+  "figure", // a real figure from an arXiv paper whose licence allows reuse, with a credit line
 ]);
 export type SceneKind = z.infer<typeof SceneKind>;
 
@@ -153,6 +155,21 @@ export const Beat = z.object({
   mode: z.enum(["vs", "join"]).optional(),
   /** concept */
   concept: Concept.optional(),
+  /** embedding: 3-4 short cluster names and a short example query. */
+  embedding: z.object({ labels: z.array(z.string()), query: z.string() }).optional(),
+  /**
+   * figure: the paper's arXiv id and the figure label exactly as listed in the
+   * plan ("Figure 2"); title = one short line on what to look at. src, credit,
+   * aspect and unmodified are filled in by the pipeline, never by the writer.
+   */
+  figure: z.object({
+    paper: z.string(),
+    label: z.string(),
+    src: z.string().optional(),
+    credit: z.string().optional(),
+    aspect: z.number().optional(),
+    unmodified: z.boolean().optional(),
+  }).optional(),
 });
 export type Beat = z.infer<typeof Beat>;
 

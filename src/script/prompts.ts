@@ -62,12 +62,15 @@ Beat kinds (entity = a company, product or technology as commonly written, e.g. 
 - stat: 1-3 numbers counting up (at most one per segment and 3 per episode; never repeat numbers another beat already shows). value is the number, prefix/suffix the text around it ("up to", "x", "%", "B"). note says whose claim it is ("AWS claim").
 - compare: 2-3 entities side by side with their values (stats with entity set).
 - term: show one of the segment's terms as an explainer bubble at the moment it is mentioned.
+- embedding: a rotating 3D cloud of points in clusters; a query point flies in and links to its nearest neighbours. Only for stories about embeddings, vector search, retrieval (RAG), semantic similarity or clustering. embedding.labels = 3-4 short cluster names (one or two words each), embedding.query = a short example query. At most 2 per episode.
+- figure: a real figure from the paper itself, shown with its authors and licence. Only figures listed under "Figures you may show" for that story, and only in the paper segment or a segment covering that paper. figure.paper = the arXiv id, figure.label = the label exactly as listed ("Figure 2"); title = one short line, in your words, on what to look at. Leave figure.src and figure.credit empty. At most 2 per segment and 3 per episode; a figure works best when the narration describes the method or the main result.
 
 VARIETY (checked automatically)
 - Never the same kind three times in a row. Graph beats are at most a third of all beats.
 - Emphasis must stay rare: highlight only what really matters. Prefer calm visuals (source-page, headline, flow, clash, concept, graph) and save kinetic, stat and before-after for the few moments that need them.
-- Each story uses at least 3 different kinds, including at least one animated explainer (concept, flow, before-after, clash, bars, timeline, stack or model-card). Use a concept animation wherever one of the six fits.
+- Each story uses at least 3 different kinds, including at least one animated explainer (concept, flow, before-after, clash, bars, timeline, stack, model-card or embedding). Use a concept animation wherever one of the six fits.
 - Stories open differently (for example clash, source-page, post, headline).
+- When the plan lists figures for the paper, the paper segment should show at least one of them.
 - Every number on screen must be one the narrator says or the plan's sources state. Never invent dates, numbers or specs to fill a visual; pick a different kind instead.
 
 OUTPUT

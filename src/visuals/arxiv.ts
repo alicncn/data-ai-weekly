@@ -144,3 +144,78 @@ export async function paperFigures(http: Http, id: string): Promise<PaperFigures
   const figures = parseFigures(html, htmlUrl(id, meta.version));
   return figures.length ? { meta, figures } : { meta, figures: [], skipped: "no single-image figures found" };
 }
+
+/** A figure the script may use, with everything the renderer needs. */
+export interface FigureInfo extends Figure {
+  credit: string;
+  /** Width / height, when known. */
+  aspect?: number;
+  /** BY-ND: show as is (no zoom, no dimming). */
+  unmodified: boolean;
+}
+
+/** Usable figures of one paper, keyed by arXiv id in the script step. */
+export interface PaperFigureSet { id: string; title: string; figures: FigureInfo[] }
+
+/** Width / height of a PNG or JPEG from its bytes; undefined for other formats. */
+export function imageAspect(buf: Uint8Array): number | undefined {
+  // PNG: IHDR width and height at bytes 16-23.
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf.length > 24) {
+    const v = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+    const w = v.getUint32(16), h = v.getUint32(20);
+    return w && h ? w / h : undefined;
+  }
+  // JPEG: walk the markers to the first SOFn frame header.
+  if (buf[0] === 0xff && buf[1] === 0xd8) {
+    let i = 2;
+    while (i + 9 < buf.length) {
+      if (buf[i] !== 0xff) return undefined;
+      const m = buf[i + 1]!;
+      const len = (buf[i + 2]! << 8) | buf[i + 3]!;
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
+        const h = (buf[i + 5]! << 8) | buf[i + 6]!, w = (buf[i + 7]! << 8) | buf[i + 8]!;
+        return w && h ? w / h : undefined;
+      }
+      i += 2 + len;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Usable figures for each arXiv id (at most `max` per paper). Failures and
+ * refused licences are reported through `log` and simply leave the paper out.
+ */
+export async function figureSets(http: Http, ids: string[], opts: { max?: number; log?: (m: string) => void; fetchBytes?: (url: string) => Promise<Uint8Array> } = {}): Promise<Record<string, PaperFigureSet>> {
+  const log = opts.log ?? (() => {});
+  const fetchBytes = opts.fetchBytes ?? (async (url: string) => {
+    const r = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return new Uint8Array(await r.arrayBuffer());
+  });
+  const out: Record<string, PaperFigureSet> = {};
+  for (const id of [...new Set(ids)]) {
+    try {
+      const res = await paperFigures(http, id);
+      if (!res.figures.length) {
+        log(`Figures ${id}: none (${res.skipped})`);
+        continue;
+      }
+      const figures: FigureInfo[] = [];
+      for (const f of res.figures.slice(0, opts.max ?? 6)) {
+        let aspect: number | undefined;
+        try {
+          aspect = imageAspect(await fetchBytes(f.src));
+        } catch {
+          continue; // an image we can't load now won't load at render time either
+        }
+        figures.push({ ...f, credit: creditLine(res.meta, f), unmodified: res.meta.licence.use === "ok-unmodified", ...(aspect ? { aspect } : {}) });
+      }
+      if (figures.length) out[id] = { id, title: res.meta.title, figures };
+      log(`Figures ${id}: ${figures.length} usable (${res.meta.licence.label})`);
+    } catch (err) {
+      log(`Figures ${id}: failed (${(err as Error).message})`);
+    }
+  }
+  return out;
+}

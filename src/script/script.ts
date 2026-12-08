@@ -1,5 +1,7 @@
 import type { Llm } from "../editorial/llm.js";
 import type { EditorialResult } from "../editorial/schema.js";
+import { arxivIdFromUrl } from "../lib/url.js";
+import type { PaperFigureSet } from "../visuals/arxiv.js";
 import { SCRIPT_SYSTEM } from "./prompts.js";
 import { Script, ScriptDraft, type Beat } from "./schema.js";
 import { checkCues, checkTone } from "./tone.js";
@@ -11,7 +13,30 @@ export interface ScriptOptions {
   wordsPerMinute?: number;
   minWords?: number;
   maxWords?: number;
+  /** Reusable paper figures by arXiv id (see visuals/arxiv.ts); none if omitted. */
+  figures?: Record<string, PaperFigureSet>;
   log?: (msg: string) => void;
+}
+
+/** At most this many paper figures in one episode. */
+export const MAX_FIGURES = 3;
+
+/** arXiv ids of the plan's stories, related links and deep dive. */
+export function planArxivIds(e: EditorialResult): string[] {
+  const ids = [...e.selection.stories.flatMap((s) => [s.id, ...s.relatedIds]), e.selection.deepDive.id];
+  return [...new Set(ids.map((id) => e.references[id]?.url).filter((u): u is string => !!u).map(arxivIdFromUrl).filter((x): x is string => !!x))];
+}
+
+/** "Figures you may show" lines for a story's links. */
+function figureLines(urls: string[], figures: Record<string, PaperFigureSet>): string[] {
+  const lines: string[] = [];
+  for (const url of urls) {
+    const id = arxivIdFromUrl(url);
+    const set = id ? figures[id] : undefined;
+    if (!set) continue;
+    lines.push(`Figures you may show (arXiv ${set.id}):`, ...set.figures.map((f) => `- ${f.label}: ${f.caption.slice(0, 240)}`));
+  }
+  return lines;
 }
 
 /** Measured pace of the cloned voice (W50: 1,468 words in 12:03 of speech). */
@@ -28,7 +53,7 @@ export function wordBudget(wpm: number): { min: number; max: number } {
 export const countWords = (s: string) => (s.trim().match(/\S+/g) ?? []).length;
 
 /** The editor's plan as compact text for the script prompt. */
-export function planText(e: EditorialResult): string {
+export function planText(e: EditorialResult, figures: Record<string, PaperFigureSet> = {}): string {
   const lines = [`Week: ${e.since.slice(0, 10)} to ${e.until.slice(0, 10)}`, `Theme: ${e.selection.theme}`, "TL;DR:", ...e.selection.tldr.map((t) => `- ${t}`), ""];
   for (const s of e.selection.stories) {
     const it = e.references[s.id]!;
@@ -42,11 +67,15 @@ export function planText(e: EditorialResult): string {
       `Practical takeaway: ${s.practicalTakeaway}`,
       ...(s.terms.length ? [`Terms: ${s.terms.map((t) => `${t.term} = ${t.explanation}`).join("; ")}`] : []),
       ...(s.relatedIds.length ? [`Related links: ${s.relatedIds.map((id) => `${e.references[id]!.url} (${e.references[id]!.sourceName})`).join(", ")}`] : []),
+      ...figureLines([it.url, ...s.relatedIds.map((id) => e.references[id]!.url)], figures),
       "",
     );
   }
   const dd = e.references[e.selection.deepDive.id];
-  if (dd) lines.push(`DEEP DIVE (preferred paper to explain) id=${dd.id}: ${dd.title} — ${dd.url}`, `Why: ${e.selection.deepDive.reason}`);
+  if (dd) {
+    lines.push(`DEEP DIVE (preferred paper to explain) id=${dd.id}: ${dd.title} — ${dd.url}`, `Why: ${e.selection.deepDive.reason}`);
+    if (!e.selection.stories.some((s) => s.id === dd.id)) lines.push(...figureLines([dd.url], figures));
+  }
   return lines.join("\n");
 }
 
@@ -121,12 +150,38 @@ export function cleanBeats(beats: Beat[], refs: string[], narration: string, evi
       c?.name === "cache-ttl" && !(c.a && c.b) ? "cache-ttl needs two timers" :
       c?.name === "zero-etl" && !(c.from && c.to) ? "zero-etl needs from and to" :
       c?.name === "engine-swap" && !(c.service && c.oldEngine && c.newEngine) ? "engine-swap needs service and engines" :
+      b.kind === "embedding" && (b.embedding?.labels.length ?? 0) < 3 ? "embedding needs 3+ cluster labels" :
+      b.kind === "embedding" && !b.embedding?.query ? "embedding needs a query" :
+      b.kind === "figure" && !(b.figure?.paper && b.figure.label) ? "figure needs a paper and a label" :
       // Numbers on screen must be ones the narrator says or the sources state.
       unsure.length ? `numbers not in the narration or sources: ${unsure.join(", ")}` : "";
     if (bad) dropped.push(`${b.kind} "${b.cue}": ${bad}`);
     return !bad;
   });
   return { beats: kept, dropped };
+}
+
+/**
+ * Fill figure beats from the licence-checked figure sets (src, credit,
+ * aspect) and drop any that name a figure we may not show. `used` counts
+ * figures across the episode (MAX_FIGURES).
+ */
+export function attachFigures(beats: Beat[], figures: Record<string, PaperFigureSet>, used = { n: 0 }): { beats: Beat[]; dropped: string[] } {
+  const dropped: string[] = [];
+  const norm = (s: string) => s.toLowerCase().replace(/^fig(?:ure)?\.?\s*/, "figure ").trim();
+  const out = beats.flatMap((b) => {
+    if (b.kind !== "figure") return [b];
+    const id = arxivIdFromUrl(`arxiv.org/abs/${b.figure!.paper.replace(/^arxiv:/i, "")}`) ?? b.figure!.paper;
+    const f = figures[id]?.figures.find((x) => norm(x.label) === norm(b.figure!.label));
+    const bad = !f ? "not a figure we may show" : used.n >= MAX_FIGURES ? `more than ${MAX_FIGURES} figures` : "";
+    if (bad) {
+      dropped.push(`figure "${b.cue}": ${bad}`);
+      return [];
+    }
+    used.n++;
+    return [{ ...b, figure: { paper: id, label: f!.label, src: f!.src, credit: f!.credit, unmodified: f!.unmodified, ...(f!.aspect ? { aspect: f!.aspect } : {}) } }];
+  });
+  return { beats: out, dropped };
 }
 
 export async function writeScript(opts: ScriptOptions): Promise<Script> {
@@ -137,7 +192,8 @@ export async function writeScript(opts: ScriptOptions): Promise<Script> {
   const minWords = opts.minWords ?? budget.min;
   const maxWords = opts.maxWords ?? budget.max;
   const system = SCRIPT_SYSTEM.replace("{MIN_WORDS}", String(minWords)).replace("{MAX_WORDS}", String(maxWords)).replace("{WPM}", String(wpm));
-  const plan = planText(editorial);
+  const figures = opts.figures ?? {};
+  const plan = planText(editorial, figures);
 
   log("Writing the script…");
   let draft = await llm.json({
@@ -168,6 +224,7 @@ export async function writeScript(opts: ScriptOptions): Promise<Script> {
   // Segments may only cite URLs from the editorial (traceable references).
   const known = new Set(Object.values(editorial.references).map((r) => r.url));
   const warnings = [...problems];
+  const figuresUsed = { n: 0 };
   const cleaned = draft.segments.map((s) => {
     const unknown = s.references.filter((u) => !known.has(u));
     if (unknown.length) warnings.push(`"${s.heading}" cited URLs outside the plan (removed): ${unknown.join(", ")}`);
@@ -178,7 +235,10 @@ export async function writeScript(opts: ScriptOptions): Promise<Script> {
     }
     // The intro's clippings may point at any story; other beats at their own sources.
     const evidence = [s.narration, ...refs.map((u) => { const r = Object.values(editorial.references).find((x) => x.url === u); return r ? `${r.title} ${r.summary}` : ""; })].join("\n");
-    const { beats, dropped } = cleanBeats(s.beats, s.type === "intro" ? [...known] : refs, s.narration, evidence, s.type === "intro");
+    const clean = cleanBeats(s.beats, s.type === "intro" ? [...known] : refs, s.narration, evidence, s.type === "intro");
+    const withFigures = attachFigures(clean.beats, figures, figuresUsed);
+    const beats = withFigures.beats;
+    const dropped = [...clean.dropped, ...withFigures.dropped];
     if (dropped.length) warnings.push(`"${s.heading}" dropped beats: ${dropped.join("; ")}`);
     const nodes = new Set(beats.flatMap((b) => b.nodes ?? []).map((n) => n.id));
     if (nodes.size > 6) warnings.push(`"${s.heading}" diagram has ${nodes.size} nodes (max 6)`);

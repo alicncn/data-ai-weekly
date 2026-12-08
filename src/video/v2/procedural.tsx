@@ -12,7 +12,8 @@ import { T, tone, type ToneName } from "./theme.js";
  * - Streamlines: curves flowing through a noise field (data in motion).
  * - EmbeddingCloud: a rotating 3D point cloud with clusters; a query point
  *   flies in and links to its nearest neighbours (embeddings / vector search).
- * - Bumper: a section divider built on Streamlines.
+ * - Bumper: a section divider built on Streamlines (lab only: the episode
+ *   deliberately has no section cards).
  */
 
 const W = 1920;

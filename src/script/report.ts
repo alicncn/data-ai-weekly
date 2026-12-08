@@ -42,6 +42,10 @@ export function beatSummary(b: Beat): string {
       return `"${b.quote?.text}" (${b.quote?.speaker})${b.highlight ? ` highlight "${b.highlight}"` : ""}`;
     case "clash":
       return `${b.left} ${b.mode === "vs" ? "vs" : "+"} ${b.right}${b.title ? ` · ${b.title}` : ""}`;
+    case "embedding":
+      return `clusters ${(b.embedding?.labels ?? []).join(", ")} · query "${b.embedding?.query}"`;
+    case "figure":
+      return [b.figure?.credit ?? `${b.figure?.label} of arXiv:${b.figure?.paper}`, b.title].filter(Boolean).join(" · ");
     case "concept": {
       const { name, caption, ...rest } = b.concept ?? { name: "?" };
       return `${name}${caption ? ` "${caption}"` : ""} ${JSON.stringify(rest)}`;

@@ -9,7 +9,7 @@ import type { Beat, ScriptDraft } from "./schema.js";
  */
 
 /** Kinds that animate an idea rather than show a page or a card. */
-export const EXPLAINERS: readonly Beat["kind"][] = ["concept", "flow", "before-after", "clash", "bars", "timeline", "stack", "model-card", "graph"];
+export const EXPLAINERS: readonly Beat["kind"][] = ["concept", "flow", "before-after", "clash", "bars", "timeline", "stack", "model-card", "graph", "embedding"];
 
 const main = (beats: Beat[]) => beats.filter((b) => b.kind !== "term" && b.kind !== "clipping");
 
@@ -27,7 +27,7 @@ export function checkVariety(d: ScriptDraft): string[] {
     if (s.type === "story") {
       const kinds = new Set(bs.map((b) => b.kind));
       if (kinds.size < 3) issues.push(`"${s.heading}": only ${kinds.size} kinds of visuals (use at least 3)`);
-      if (!bs.some((b) => b.kind !== "graph" && EXPLAINERS.includes(b.kind))) issues.push(`"${s.heading}": no animated explainer (concept, flow, before-after, clash, bars, timeline, stack or model-card)`);
+      if (!bs.some((b) => b.kind !== "graph" && EXPLAINERS.includes(b.kind))) issues.push(`"${s.heading}": no animated explainer (concept, flow, before-after, clash, bars, timeline, stack, model-card or embedding)`);
     }
   }
   const graphs = all.filter((b) => b.kind === "graph").length;
