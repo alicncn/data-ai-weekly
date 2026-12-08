@@ -112,7 +112,8 @@ export function planEpisode(p: Pick<EpisodeProps, "script" | "timing" | "words">
       return { beat, index, start: Math.min(Math.max(start, from), to - 1) };
     });
 
-    const main = timed.filter((b) => b.beat.kind !== "term").sort((a, b) => a.start - b.start);
+    // The intro always shows the channel title; its own beats are ignored.
+    const main = seg.type === "intro" ? [] : timed.filter((b) => b.beat.kind !== "term").sort((a, b) => a.start - b.start);
     const beats: TimedBeat[] = [];
     if (!main.length || main[0]!.start - from >= MIN_CHAPTER_SECONDS * FPS) {
       beats.push({ beat: { cue: "", kind: "headline" }, index: -1, from, durationInFrames: (main[0]?.start ?? to) - from });
@@ -147,11 +148,13 @@ const AREA = { x0: 170, x1: 1750, y0: 230, y1: 880 };
 export function layoutGraph(beats: Beat[]): GraphLayout {
   const order: string[] = [];
   const card = new Map<string, boolean>();
+  const labelLen = new Map<string, number>();
   const edges: [string, string][] = [];
   for (const b of beats) {
     for (const n of b.nodes ?? []) {
       if (!order.includes(n.id)) order.push(n.id);
       if (n.value) card.set(n.id, true);
+      labelLen.set(n.id, Math.max(labelLen.get(n.id) ?? 0, n.label.length, (n.value ?? "").length * 1.4));
     }
     for (const e of b.edges ?? []) edges.push([e.from, e.to]);
   }
@@ -176,7 +179,9 @@ export function layoutGraph(beats: Beat[]): GraphLayout {
     const cx = layers === 1 ? (AREA.x0 + AREA.x1) / 2 : AREA.x0 + ((AREA.x1 - AREA.x0) * (l + 0.5)) / layers;
     const rowH = (AREA.y1 - AREA.y0) / Math.max(ids.length, 1);
     ids.forEach((id, k) => {
-      const size = card.get(id) ? CARD : PILL;
+      // Width fits the label (about 16 px a character at 30 px) plus the badge.
+      const base = card.get(id) ? CARD : PILL;
+      const size = { w: Math.min(620, Math.max(base.w - 80, Math.round((labelLen.get(id) ?? 10) * 16.5 + 130))), h: base.h };
       const cy = ids.length === 1 ? (AREA.y0 + AREA.y1) / 2 : AREA.y0 + rowH * (k + 0.5);
       nodes[id] = { id, x: Math.round(cx - size.w / 2), y: Math.round(cy - size.h / 2), w: size.w, h: size.h, card: !!card.get(id) };
     });

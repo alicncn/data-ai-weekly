@@ -1,17 +1,18 @@
-import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
-import { Script } from "../script/schema.js";
-import type { NarrationTiming } from "../voice/narrate.js";
-import { FPS, buildScenes, chapters, formatClock, type VideoProps } from "../video/model.js";
+import { formatClock, FPS } from "../video/model.js";
+import { loadEpisode } from "../video/props.js";
 import { renderStills, renderVideo } from "../video/render.js";
+import { planEpisode } from "../video/timeline.js";
 
 const { values } = parseArgs({
   options: {
     week: { type: "string" },
     data: { type: "string", default: "data/weeks" },
-    /** Render one still per scene (plus intro/outro) instead of the video. */
+    /** Render stills (one per beat by default) instead of the video. */
     stills: { type: "boolean", default: false },
+    /** Only these segments' beats, for --stills (comma-separated, 0-based). */
+    segments: { type: "string" },
     browser: { type: "string", default: process.env.REMOTION_BROWSER },
     concurrency: { type: "string" },
   },
@@ -20,34 +21,44 @@ const { values } = parseArgs({
 const week = values.week ?? (await readdir(values.data)).filter((d) => /^\d{4}-W\d{2}$/.test(d)).sort().at(-1);
 if (!week) throw new Error(`No week in ${values.data}`);
 const dir = `${values.data}/${week}`;
-const script = Script.parse(JSON.parse(await readFile(`${dir}/script.json`, "utf8")));
-const timing = JSON.parse(await readFile(`${dir}/audio/timing.json`, "utf8")) as NarrationTiming;
-const audioPath = `${dir}/audio/narration.mp3`;
 
+const ep = loadEpisode(dir);
+const { script } = ep.props;
 const fmt = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const generated = new Date(script.generatedAt);
-const dateRange = `${fmt(new Date(generated.getTime() - 7 * 86_400_000))} – ${fmt(generated)}`;
-const props: VideoProps = { script, timing, audioFile: "", dateRange };
+ep.props.dateRange = `${fmt(new Date(generated.getTime() - 7 * 86_400_000))} – ${fmt(generated)}`;
+if (ep.estimated) console.log("No narration found: using estimated timing (preview only).");
+if (ep.missingLogos.length) console.log(`::warning::No logo for: ${ep.missingLogos.join(", ")} (shown as monograms; add them to config/entities.yaml)`);
 
-const scenes = buildScenes(script, timing);
+const plans = planEpisode(ep.props);
 const outDir = `${dir}/video`;
 await mkdir(outDir, { recursive: true });
 
-// YouTube chapters for the description.
-const chapterText = chapters(scenes).map((c) => `${formatClock(c.seconds)} ${c.title}`).join("\n");
-await writeFile(`${outDir}/chapters.txt`, chapterText + "\n");
-console.log(`Chapters:\n${chapterText}\n`);
+// YouTube chapters for the description: first at 0:00, each at least 10 s.
+const chapterLines: string[] = [];
+let lastSec = -10;
+for (const p of plans) {
+  const sec = Math.floor(p.from / FPS);
+  if (chapterLines.length && sec - lastSec < 10) continue;
+  chapterLines.push(`${formatClock(chapterLines.length ? sec : 0)} ${p.type === "cold-open" ? "Cold open" : p.heading}`);
+  lastSec = sec;
+}
+await writeFile(`${outDir}/chapters.txt`, chapterLines.join("\n") + "\n");
+await writeFile(`${outDir}/logos-missing.txt`, ep.missingLogos.join("\n") + "\n");
+console.log(`Chapters:\n${chapterLines.join("\n")}\n`);
 
 const log = (m: string) => console.log(m);
 if (values.stills) {
-  const frames = scenes.map((s) => s.from + Math.min(s.durationInFrames - 1, Math.round(s.durationInFrames * 0.75)));
-  frames.unshift(Math.round(2.5 * FPS));
-  const files = await renderStills({ props, browserExecutable: values.browser, frames, outDir: `${outDir}/stills`, log });
+  const keep = values.segments?.split(",").map(Number);
+  const frames = plans
+    .filter((p) => !keep || keep.includes(p.index))
+    .flatMap((p) => p.beats.map((b) => b.from + Math.min(b.durationInFrames - 1, Math.max(40, Math.round(b.durationInFrames * 0.7)))));
+  const files = await renderStills({ props: ep.props, browserExecutable: values.browser, frames, outDir: `${outDir}/stills`, log });
   console.log(`Wrote ${files.length} stills to ${outDir}/stills`);
 } else {
-  if (!existsSync(audioPath)) throw new Error(`Missing ${audioPath}`);
+  if (!ep.audioPath) throw new Error(`Missing ${dir}/audio/narration.mp3`);
   await renderVideo({
-    props, audioPath, browserExecutable: values.browser, outFile: `${outDir}/${week}.mp4`, log,
+    props: ep.props, audioPath: ep.audioPath, browserExecutable: values.browser, outFile: `${outDir}/${week}.mp4`, log,
     concurrency: values.concurrency ? Number(values.concurrency) : undefined,
   });
   console.log(`Wrote ${outDir}/${week}.mp4`);

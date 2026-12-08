@@ -3,10 +3,10 @@ import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { bundle } from "@remotion/bundler";
 import { ensureBrowser, renderMedia, renderStill, selectComposition } from "@remotion/renderer";
-import type { VideoProps } from "./model.js";
+import type { EpisodeProps } from "./timeline.js";
 
 export interface RenderOptions {
-  props: VideoProps;
+  props: EpisodeProps;
   /** Narration mp3 to copy into the bundle (omit for silent stills). */
   audioPath?: string;
   /** Chrome / Chromium binary; Remotion downloads its own when unset. */
@@ -35,7 +35,7 @@ async function prepare(opts: RenderOptions) {
     }),
   });
   const inputProps = props as unknown as Record<string, unknown>;
-  const composition = await selectComposition({ serveUrl, id: "Weekly", inputProps, browserExecutable: opts.browserExecutable });
+  const composition = await selectComposition({ serveUrl, id: "Episode", inputProps, browserExecutable: opts.browserExecutable });
   return { serveUrl, composition, inputProps };
 }
 

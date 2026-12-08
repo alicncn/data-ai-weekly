@@ -8,6 +8,9 @@ on:
       run_id:
         description: "Run ID of the 'Narrate' run to use"
         required: true
+      week:
+        description: "Optional week folder (e.g. 2026-W50-sample for a test clip)"
+        default: ""
 
 permissions:
   contents: read
@@ -31,17 +34,17 @@ jobs:
           pattern: narration-*
           merge-multiple: true
           path: data/weeks
-      - name: Preview stills
-        run: npm run -s render -- --stills
       - name: Render video
-        run: npm run -s render
+        run: npm run -s render -- ${WEEK:+--week "$WEEK"}
+        env:
+          WEEK: ${{ inputs.week }}
       - uses: actions/upload-artifact@v4
         with:
           name: video-${{ github.run_number }}
           path: |
             data/weeks/*/video/*.mp4
             data/weeks/*/video/chapters.txt
-            data/weeks/*/video/stills/*.png
+            data/weeks/*/video/logos-missing.txt
             data/weeks/*/audio/narration.srt
             data/weeks/*/script.json
             data/weeks/*/script.md

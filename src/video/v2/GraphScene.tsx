@@ -77,14 +77,26 @@ export const GraphScene: React.FC<{ seg: Seg; beatIndex: number; layout: GraphLa
   const prevIdx = seg.beats.slice(0, beatIndex).map((b, k) => (b.kind === "graph" ? k : -1)).filter((k) => k >= 0).at(-1);
   const prev = prevIdx === undefined ? undefined : graphState(seg, prevIdx);
 
-  // Camera: ease from the previous focus to this one.
-  const focusOf = (id?: string) => (id && layout.nodes[id] ? center(layout.nodes[id]!) : { x: 960, y: 555 });
-  const a = focusOf(prev?.focus ?? state.focus), b = focusOf(state.focus);
-  const k = interpolate(frame, [0, 24], [0, 1], { extrapolateRight: "clamp" });
+  // Camera: frame the visible nodes (biased toward the focus), eased from the previous beat.
+  const target = (st: ReturnType<typeof graphState> | undefined) => {
+    const boxes = (st?.nodes ?? []).map((n) => layout.nodes[n.id]).filter((x): x is NodeBox => !!x);
+    if (!boxes.length) return { x: 960, y: 555 };
+    const x0 = Math.min(...boxes.map((q) => q.x)), x1 = Math.max(...boxes.map((q) => q.x + q.w));
+    const y0 = Math.min(...boxes.map((q) => q.y)), y1 = Math.max(...boxes.map((q) => q.y + q.h));
+    const f = st?.focus && layout.nodes[st.focus] ? center(layout.nodes[st.focus]!) : { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
+    let cx = 0.75 * ((x0 + x1) / 2) + 0.25 * f.x, cy = 0.75 * ((y0 + y1) / 2) + 0.25 * f.y;
+    // Keep every visible node on screen (with room for the chapter chip and progress bar).
+    const half = { w: 960 - 90, top: 555 - 170, bottom: 960 - 555 };
+    if (x1 - x0 < 2 * half.w) cx = Math.min(Math.max(cx, x1 - half.w), x0 + half.w); else cx = (x0 + x1) / 2;
+    if (y1 - y0 < half.top + half.bottom) cy = Math.min(Math.max(cy, y1 - half.bottom), y0 + half.top); else cy = (y0 + y1) / 2;
+    return { x: cx, y: cy };
+  };
+  const a = target(prev ?? state), b = target(state);
+  const k = interpolate(frame, [0, 26], [0, 1], { extrapolateRight: "clamp" });
   const ease = 1 - Math.pow(1 - k, 3);
   const fx = a.x + (b.x - a.x) * ease, fy = a.y + (b.y - a.y) * ease;
-  const zoom = 1.04 + 0.02 * Math.sin(frame / 90);
-  const tx = (960 - fx) * 0.28, ty = (555 - fy) * 0.28;
+  const zoom = 1 + 0.015 * Math.sin(frame / 90);
+  const tx = 960 - fx, ty = 555 - fy;
 
   const many = state.nodes.length >= 3;
   const fresh = new Set(state.nodes.filter((n) => n.addedAt === beatIndex).map((n) => n.id));
@@ -113,7 +125,10 @@ export const GraphScene: React.FC<{ seg: Seg; beatIndex: number; layout: GraphLa
               </defs>
               <path d={d} fill="none" stroke={color} strokeWidth={3} strokeDasharray="10 9" mask={`url(#edge-${e.from}-${e.to})`} />
               {e.label && draw >= 1 && (
-                <text x={(center(A).x + center(B).x) / 2} y={(center(A).y + center(B).y) / 2 - 16} textAnchor="middle" fill={T.soft} fontFamily={T.font} fontSize={22}>{e.label}</text>
+                <g transform={`translate(${(center(A).x + center(B).x) / 2}, ${(center(A).y + center(B).y) / 2})`}>
+                  <rect x={-(e.label.length * 6.5 + 16)} y={-19} width={e.label.length * 13 + 32} height={38} rx={19} fill="#141726" stroke="rgba(255,255,255,0.14)" />
+                  <text y={7} textAnchor="middle" fill={T.soft} fontFamily={T.font} fontSize={21}>{e.label}</text>
+                </g>
               )}
               {cut && isNew && frame > 40 && (
                 <text x={(center(A).x + center(B).x) / 2} y={(center(A).y + center(B).y) / 2 + 12} textAnchor="middle" fill="#FF6B6B" fontFamily={T.display} fontWeight={700} fontSize={44}>✕</text>

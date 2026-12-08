@@ -24,8 +24,8 @@ const BeatFrame: React.FC<{ tb: TimedBeat; fadeIn: boolean; fadeOut: boolean; ch
 const BeatView: React.FC<{ plan: SegmentPlan; tb: TimedBeat; props: EpisodeProps }> = ({ plan, tb, props }) => {
   const seg = props.script.segments[plan.index]!;
   const b = tb.beat;
+  if (plan.type === "intro") return <MetalTitle lines={["Data & AI", "Weekly"]} sub={[props.script.week, props.dateRange].filter(Boolean).join(" · ")} />;
   if (tb.index < 0) {
-    if (plan.type === "intro") return <MetalTitle lines={["Data & AI", "Weekly"]} sub={[props.script.week, props.dateRange].filter(Boolean).join(" · ")} />;
     if (plan.type === "outro") return <OutroScene week={props.script.week} />;
     return <HeadlineScene beat={b} props={props} chapter={{ label: plan.label, heading: plan.heading }} />;
   }

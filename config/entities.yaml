@@ -12,7 +12,7 @@
 
 entities:
   - name: AWS
-    aliases: [Amazon Web Services]
+    aliases: [Amazon Web Services, AWS What's New, AWS News Blog, AWS Big Data Blog, AWS Machine Learning Blog, Amazon Science]
     logo: file:assets/logos/aws.svg
   - name: Amazon
     logo: file:assets/logos/amazon.svg
@@ -23,6 +23,7 @@ entities:
   - { name: Amazon Bedrock, aliases: [Bedrock], logo: "same-as:AWS" }
   - { name: Amazon Ergo, aliases: [Ergo], logo: "same-as:Amazon" }
   - name: Microsoft
+    aliases: [Microsoft Research, Azure Blog]
     logo: file:assets/logos/microsoft.svg
   - name: Microsoft Azure
     aliases: [Azure, Azure HorizonDB, HorizonDB]
@@ -41,7 +42,13 @@ entities:
   - { name: Qwen, aliases: [Qwen 4, Alibaba Qwen], logo: "si:qwen" }
   - { name: Alibaba, aliases: [Alibaba Cloud], logo: "si:alibabacloud" }
   - { name: Kimi, aliases: [Kimi K3, Kimi K3.1 Pro, Moonshot AI], logo: "si:kimi" }
-  - { name: Hugging Face, logo: "si:huggingface" }
+  - { name: Hugging Face, aliases: [Hugging Face blog, HF Daily Papers, Hugging Face Daily Papers], logo: "si:huggingface" }
+  - { name: Google AI blog, aliases: [Google Research blog, Google AI], logo: "si:google" }
+  - { name: Databricks, aliases: [Databricks blog], logo: "si:databricks" }
+  - { name: Snowflake, aliases: [Snowflake blog], logo: "si:snowflake" }
+  - { name: arXiv, logo: "si:arxiv" }
+  - { name: Hacker News, logo: "si:ycombinator" }
+  - { name: InfoQ, aliases: ["InfoQ AI, ML & Data Engineering"], logo: "si:infoq" }
   - { name: DuckDB, logo: "si:duckdb" }
   - { name: PostgreSQL, aliases: [Postgres], logo: "si:postgresql" }
   - { name: llama.cpp, aliases: [llamacpp], logo: "si:ollama" }

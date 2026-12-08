@@ -6,6 +6,15 @@ import { countUp } from "./GraphScene.js";
 import { Badge, BrowserWindow, Highlighted, useAppear, useProgress, useRamp } from "./primitives.js";
 import { T, tone } from "./theme.js";
 
+/** Cut text at a sentence or word boundary, with an ellipsis. */
+export function clip(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const sentence = cut.lastIndexOf(". ");
+  if (sentence > max * 0.6) return cut.slice(0, sentence + 1);
+  return cut.slice(0, cut.lastIndexOf(" ")).replace(/[,;:]$/, "") + "…";
+}
+
 const fmtDate = (iso?: string) =>
   iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "";
 
@@ -19,12 +28,12 @@ export const SourcePageScene: React.FC<{ beat: Beat; props: EpisodeProps }> = ({
   const win = useAppear(0, 60);
   if (!s) return null;
   const zoom = interpolate(frame, [0, 240], [1, 1.06], { extrapolateRight: "clamp" });
-  const summary = (s.summary ?? "").slice(0, 420);
+  const summary = clip(s.summary ?? "", 330);
   const highlightInTitle = beat.highlight && s.title.toLowerCase().includes(beat.highlight.toLowerCase());
   return (
-    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center" }}>
+    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", paddingTop: 70 }}>
       <div style={{ ...win, transform: `${win.transform} scale(${zoom})` }}>
-        <BrowserWindow url={`${s.domain}${s.path}`} tab={s.sourceName} tabIcon={<Badge logo={publisherLogo(props, s)} size={24} />} width={1560} height={880}>
+        <BrowserWindow url={`${s.domain}${s.path}`} tab={s.sourceName} tabIcon={<Badge logo={publisherLogo(props, s)} size={24} />} width={1560} height={800}>
           <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, #1b2030, #151925)" }} />
           <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: 76, background: "#10131c", display: "flex", alignItems: "center", gap: 18, padding: "0 56px", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
             <Badge logo={publisherLogo(props, s)} size={40} />
@@ -86,7 +95,7 @@ export const HeadlineScene: React.FC<{ beat: Beat; props: EpisodeProps; chapter?
         </div>
         {!chapter && s?.summary && (
           <div style={{ ...body, marginTop: 34, color: T.soft, fontFamily: T.display, fontSize: 30, lineHeight: 1.5, maxWidth: 1350 }}>
-            {s.summary.slice(0, 260)}{s.summary.length > 260 ? "…" : ""}
+            {clip(s.summary, 260)}
           </div>
         )}
         {!chapter && <SourceLine s={s} />}

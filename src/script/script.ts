@@ -99,6 +99,9 @@ export function cleanBeats(beats: Beat[], refs: string[], narration: string): { 
       (b.kind === "stat" || b.kind === "compare") && !b.stats?.length ? "no stats" :
       b.kind === "quote" && !b.quote ? "no quote" :
       b.kind === "terminal" && !b.code?.lines.length ? "no code" :
+      // Code can't be checked against the sources automatically, and a wrong
+      // command on screen is worse than none: off until a reviewer step exists.
+      b.kind === "terminal" ? "terminal beats are off (code can't be verified)" :
       b.kind === "term" && !b.term ? "no term" : "";
     if (bad) dropped.push(`${b.kind} "${b.cue}": ${bad}`);
     return !bad;
