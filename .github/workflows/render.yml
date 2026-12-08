@@ -11,6 +11,9 @@ on:
       week:
         description: "Optional week folder (e.g. 2026-W50-sample for a test clip)"
         default: ""
+      reuse_run_id:
+        description: "Optional: an earlier 'Render video' run; segments that did not change reuse its rendered pieces"
+        default: ""
 
 permissions:
   contents: read
@@ -34,10 +37,25 @@ jobs:
           pattern: narration-*
           merge-multiple: true
           path: data/weeks
+      - uses: actions/download-artifact@v4
+        if: inputs.reuse_run_id != ''
+        continue-on-error: true
+        with:
+          run-id: ${{ inputs.reuse_run_id }}
+          github-token: ${{ github.token }}
+          pattern: segments-*
+          merge-multiple: true
+          path: data/reuse
+      # Rendered segment by segment; unchanged segments come from reuse_run_id.
       - name: Render video
-        run: npm run -s render -- ${WEEK:+--week "$WEEK"}
+        run: |
+          week="${WEEK:-$(ls data/weeks | sort | tail -1)}"
+          reuse=""
+          if [ -n "$REUSE_RUN" ] && [ -d "data/reuse/$week" ]; then reuse="data/reuse/$week"; fi
+          npm run -s render -- --week "$week" ${reuse:+--reuse "$reuse"}
         env:
           WEEK: ${{ inputs.week }}
+          REUSE_RUN: ${{ inputs.reuse_run_id }}
       - name: Check for flash frames
         run: |
           command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
@@ -83,6 +101,15 @@ jobs:
             data/weeks/*/video/sheet-*.jpg
             data/weeks/*/script.json
             data/weeks/*/script.md
+      # Rendered pieces, so a later run can re-render only what changed.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: segments-${{ github.run_number }}
+          retention-days: 30
+          compression-level: 0
+          path: |
+            data/weeks/*/video/chunks/*.mp4
+            data/weeks/*/video/chunks/manifest.json
       - name: Fail if the quality check failed
         if: steps.qc.outcome == 'failure'
         run: |

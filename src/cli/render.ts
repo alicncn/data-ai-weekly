@@ -3,7 +3,8 @@ import { parseArgs } from "node:util";
 import { formatClock, FPS } from "../video/model.js";
 import { chapterList } from "../publish/package.js";
 import { loadEpisode } from "../video/props.js";
-import { renderStills, renderVideo } from "../video/render.js";
+import { codeVersion, episodeChunks } from "../video/chunks.js";
+import { renderChunked, renderStills, renderVideo } from "../video/render.js";
 import { planEpisode, slideCounters } from "../video/timeline.js";
 
 const { values } = parseArgs({
@@ -16,6 +17,10 @@ const { values } = parseArgs({
     segments: { type: "string" },
     browser: { type: "string", default: process.env.REMOTION_BROWSER },
     concurrency: { type: "string" },
+    /** Render in one pass instead of segment by segment. */
+    whole: { type: "boolean", default: false },
+    /** Earlier run's week folder (e.g. data/reuse/2026-W50): reuse its unchanged rendered segments. */
+    reuse: { type: "string" },
   },
 });
 
@@ -55,9 +60,17 @@ if (values.stills) {
   console.log(`Wrote ${files.length} stills to ${outDir}/stills`);
 } else {
   if (!ep.audioPath) throw new Error(`Missing ${dir}/audio/narration.mp3`);
-  await renderVideo({
-    props: ep.props, audioPath: ep.audioPath, browserExecutable: values.browser, outFile: `${outDir}/${week}.mp4`, log,
-    concurrency: values.concurrency ? Number(values.concurrency) : undefined,
-  });
+  const concurrency = values.concurrency ? Number(values.concurrency) : undefined;
+  const outFile = `${outDir}/${week}.mp4`;
+  if (values.whole) {
+    await renderVideo({ props: ep.props, audioPath: ep.audioPath, browserExecutable: values.browser, outFile, log, concurrency });
+  } else {
+    const chunks = episodeChunks(ep.props, codeVersion());
+    const r = await renderChunked({
+      props: ep.props, audioPath: ep.audioPath, browserExecutable: values.browser, outFile, log, concurrency,
+      chunks, chunkDir: `${outDir}/chunks`, reuseDirs: values.reuse ? [`${values.reuse}/video/chunks`] : [],
+    });
+    console.log(`Segments: ${r.rendered} rendered, ${r.reused} reused`);
+  }
   console.log(`Wrote ${outDir}/${week}.mp4`);
 }

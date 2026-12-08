@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Script } from "../src/script/schema.js";
 import { FishAudio, parseTimestampStream, resolveVoiceId } from "../src/voice/fishAudio.js";
+import { ClipCache } from "../src/voice/cache.js";
 import { narrate } from "../src/voice/narrate.js";
 import { estimateWordTimes, toSrt, wordsToCues, wrap } from "../src/voice/srt.js";
 import type { TtsEngine } from "../src/voice/types.js";
@@ -119,5 +120,29 @@ describe("narrate (real ffmpeg)", () => {
     expect(srt).toContain("Hello there.");
     expect(srt).toContain("That is the week.");
     expect(JSON.parse(readFileSync(join(out, "timing.json"), "utf8")).file).toBe("narration.mp3");
+  }, 30_000);
+  it("reuses cached segment clips and voices only what changed", async () => {
+    const mk = (outro: string) => Script.parse({
+      version: 2, title: "T", week: "2026-W50", generatedAt: "x", model: "m", wordsPerMinute: 150, totalWords: 9, estimatedSeconds: 4, references: [], tone: { avgSentenceWords: 3, issues: [] }, warnings: [],
+      segments: [
+        { type: "intro", storyIds: [], heading: "Intro", narration: "Hello there.", beats: [], terms: [], references: [], words: 2, estimatedSeconds: 1 },
+        { type: "outro", storyIds: [], heading: "Outro", narration: outro, beats: [], terms: [], references: [], words: 4, estimatedSeconds: 2 },
+      ],
+    });
+    const said: string[] = [];
+    const tts: TtsEngine = { name: "fake", async synthesize(text) { said.push(text); return { audio: tone(1), words: [] }; } };
+    const first = mkdtempSync(join(tmpdir(), "narr-a-"));
+    await narrate({ script: mk("That is the week."), tts, outDir: first, cache: new ClipCache(join(first, "clips")), voice: "v1" });
+    expect(said).toHaveLength(2);
+    // A new run that can read the first run's clips: only the changed outro is voiced.
+    const second = mkdtempSync(join(tmpdir(), "narr-b-"));
+    const t2 = await narrate({ script: mk("That was the week."), tts, outDir: second, cache: new ClipCache(join(second, "clips"), [join(first, "clips")]), voice: "v1" });
+    expect(said).toEqual(["Hello there.", "That is the week.", "That was the week."]);
+    expect(t2.segments.map((s) => s.reused)).toEqual([true, false]);
+    expect(t2.voicedChars).toBe("That was the week.".length);
+    // Other voice settings never reuse a clip.
+    const third = mkdtempSync(join(tmpdir(), "narr-c-"));
+    await narrate({ script: mk("That was the week."), tts, outDir: third, cache: new ClipCache(join(third, "clips"), [join(second, "clips")]), voice: "v2" });
+    expect(said).toHaveLength(5);
   }, 30_000);
 });

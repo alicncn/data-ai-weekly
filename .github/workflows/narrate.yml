@@ -21,6 +21,12 @@ on:
       segments:
         description: "Optional: voice only these segments (e.g. 2,3) into <week>-sample, for a cheap test"
         default: ""
+      reuse_run_id:
+        description: "Optional: an earlier 'Narrate' run; segments whose text is unchanged reuse its voice (no Fish cost)"
+        default: ""
+      revoice:
+        description: "Optional: voice these segments again even if unchanged (e.g. 3 or 3,5; 0-based)"
+        default: ""
 
 permissions:
   contents: read
@@ -49,10 +55,25 @@ jobs:
           pattern: script-*
           merge-multiple: true
           path: data/weeks
+      - uses: actions/download-artifact@v4
+        if: inputs.reuse_run_id != ''
+        with:
+          run-id: ${{ inputs.reuse_run_id }}
+          github-token: ${{ github.token }}
+          pattern: narration-*
+          merge-multiple: true
+          path: data/reuse
       - name: Narrate (Fish Audio)
-        run: npm run -s narrate -- --voice "${{ inputs.voice }}" --model "${{ inputs.model }}" --speed "${{ inputs.speed }}" ${SEGMENTS:+--segments "$SEGMENTS"}
+        run: |
+          week="$(ls data/weeks | sort | tail -1)"
+          reuse=""
+          if [ -n "$REUSE_RUN" ]; then reuse="data/reuse/$week"; [ -d "$reuse" ] || reuse="data/reuse/$(ls data/reuse | sort | tail -1)"; fi
+          npm run -s narrate -- --voice "${{ inputs.voice }}" --model "${{ inputs.model }}" --speed "${{ inputs.speed }}" \
+            ${SEGMENTS:+--segments "$SEGMENTS"} ${reuse:+--reuse "$reuse"} ${REVOICE:+--revoice "$REVOICE"}
         env:
           SEGMENTS: ${{ inputs.segments }}
+          REUSE_RUN: ${{ inputs.reuse_run_id }}
+          REVOICE: ${{ inputs.revoice }}
       # Turkish subtitles must never cost a narration run: any failure here is a warning.
       - name: Turkish subtitles (Claude)
         continue-on-error: true
@@ -74,6 +95,8 @@ jobs:
             data/weeks/*/audio/timing.json
             data/weeks/*/audio/words.json
             data/weeks/*/audio/names.txt
+            data/weeks/*/audio/clips/*.mp3
+            data/weeks/*/audio/clips/manifest.json
             data/weeks/*/editorial.json
             data/weeks/*/script.json
             data/weeks/*/script.md
