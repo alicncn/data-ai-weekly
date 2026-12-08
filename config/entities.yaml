@@ -26,6 +26,7 @@ entities:
   - name: Microsoft
     aliases: [Microsoft Research, Azure Blog]
     logo: file:assets/logos/microsoft.svg
+    color: true
   - name: Microsoft Azure
     aliases: [Azure]
     logo: file:assets/logos/azure.svg
