@@ -22,7 +22,7 @@ export interface SourceInfo {
 
 export type LogoData =
   | { kind: "path"; path: string; viewBox: string; title: string }
-  | { kind: "svg"; svg: string; title: string }
+  | { kind: "svg"; svg: string; title: string; color?: boolean }
   | { kind: "monogram"; text: string; title: string };
 
 export interface EpisodeProps {

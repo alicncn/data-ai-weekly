@@ -16,18 +16,21 @@ entities:
     logo: file:assets/logos/aws.svg
   - name: Amazon
     logo: file:assets/logos/amazon.svg
-  - { name: Amazon Athena, aliases: [Athena], logo: "same-as:AWS" }
-  - { name: Amazon Aurora, aliases: [Aurora, Aurora PostgreSQL], logo: "same-as:AWS" }
-  - { name: Amazon S3, aliases: [S3, S3 Tables, Amazon S3 Tables], logo: "same-as:AWS" }
-  - { name: Amazon Redshift, aliases: [Redshift], logo: "same-as:AWS" }
-  - { name: Amazon Bedrock, aliases: [Bedrock], logo: "same-as:AWS" }
+  - { name: Amazon Athena, aliases: [Athena], logo: "file:assets/logos/amazon-athena.svg", color: true }
+  - { name: Amazon Aurora, aliases: [Aurora, Aurora PostgreSQL], logo: "file:assets/logos/amazon-aurora.svg", color: true }
+  - { name: Amazon S3, aliases: [S3, S3 Tables, Amazon S3 Tables], logo: "file:assets/logos/amazon-s3.svg", color: true }
+  - { name: Amazon Redshift, aliases: [Redshift], logo: "file:assets/logos/amazon-redshift.svg", color: true }
+  - { name: Amazon Bedrock, aliases: [Bedrock], logo: "file:assets/logos/amazon-bedrock.svg", color: true }
+  - { name: Amazon SageMaker, aliases: [SageMaker, SageMaker AI, Amazon SageMaker AI], logo: "file:assets/logos/amazon-sagemaker.svg", color: true }
   - { name: Amazon Ergo, aliases: [Ergo], logo: "same-as:Amazon" }
   - name: Microsoft
     aliases: [Microsoft Research, Azure Blog]
     logo: file:assets/logos/microsoft.svg
   - name: Microsoft Azure
-    aliases: [Azure, Azure HorizonDB, HorizonDB]
+    aliases: [Azure]
     logo: file:assets/logos/azure.svg
+  - { name: Azure HorizonDB, aliases: [HorizonDB], logo: "file:assets/logos/azure-horizondb.svg", color: true }
+  - { name: Azure Database for PostgreSQL, aliases: [Azure PostgreSQL], logo: "file:assets/logos/azure-postgresql.svg", color: true }
   - name: OpenAI
     aliases: [GPT, ChatGPT, Codex]
     logo: file:assets/logos/openai.svg

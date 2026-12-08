@@ -45,6 +45,13 @@ export const Ambient: React.FC<{ mood?: ToneName }> = ({ mood = "neutral" }) => 
 /** White logo or icon on a purple rounded badge. */
 export const Badge: React.FC<{ logo?: LogoData; icon?: string; size?: number }> = ({ logo, icon, size = 52 }) => {
   const inner = size * 0.56;
+  const sized = (svg: string) => svg.replace("<svg", '<svg width="100%" height="100%" preserveAspectRatio="xMidYMid meet"');
+  if (logo?.kind === "svg" && logo.color) {
+    // Official service tiles carry their own background and colours.
+    return (
+      <div style={{ width: size, height: size, borderRadius: size * 0.2, overflow: "hidden", display: "flex", flexShrink: 0, boxShadow: "0 4px 14px rgba(0,0,0,0.45)" }} dangerouslySetInnerHTML={{ __html: sized(logo.svg) }} />
+    );
+  }
   let content: React.ReactNode = null;
   if (logo?.kind === "path") {
     content = <svg viewBox={logo.viewBox} width={inner} height={inner}><path d={logo.path} fill="#fff" /></svg>;

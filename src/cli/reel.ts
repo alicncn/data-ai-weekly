@@ -27,7 +27,7 @@ const reg = LogoRegistry.load();
 for (const n of REEL_ENTITIES) {
   if (ep.props.logos[n]) continue;
   const l = reg.resolve(n);
-  ep.props.logos[n] = l.kind === "path" ? { kind: "path", path: l.path, viewBox: l.viewBox, title: l.title } : l.kind === "svg" ? { kind: "svg", svg: l.svg, title: l.title } : { kind: "monogram", text: l.text, title: l.title };
+  ep.props.logos[n] = l.kind === "path" ? { kind: "path", path: l.path, viewBox: l.viewBox, title: l.title } : l.kind === "svg" ? { kind: "svg", svg: l.svg, title: l.title, ...(l.color ? { color: true } : {}) } : { kind: "monogram", text: l.text, title: l.title };
 }
 await mkdir(values.out!, { recursive: true });
 const log = (m: string) => console.log(m);

@@ -11,10 +11,11 @@ import { z } from "zod";
 
 export type Logo =
   | { kind: "path"; path: string; viewBox: string; title: string; source: string }
-  | { kind: "svg"; svg: string; title: string; source: string }
+  | { kind: "svg"; svg: string; title: string; source: string; color?: boolean }
   | { kind: "monogram"; text: string; title: string; source: "fallback" };
 
-const Entity = z.object({ name: z.string(), aliases: z.array(z.string()).default([]), logo: z.string() });
+/** color: an official multi-colour icon (e.g. an AWS service tile) shown as is, not flattened to one colour. */
+const Entity = z.object({ name: z.string(), aliases: z.array(z.string()).default([]), logo: z.string(), color: z.boolean().default(false) });
 const EntitiesFile = z.object({ entities: z.array(Entity) });
 type Entity = z.infer<typeof Entity>;
 
@@ -71,7 +72,7 @@ export class LogoRegistry {
       }
       if (scheme === "file") {
         const file = join(this.root, ref);
-        if (existsSync(file)) return { kind: "svg", svg: safeSvg(readFileSync(file, "utf8")), title: entity.name, source: ref };
+        if (existsSync(file)) return { kind: "svg", svg: safeSvg(readFileSync(file, "utf8")), title: entity.name, source: ref, ...(entity.color ? { color: true } : {}) };
       }
       return { kind: "monogram", text: monogram(entity.name), title: entity.name, source: "fallback" };
     }

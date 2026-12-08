@@ -66,6 +66,8 @@ const fmtDate = (iso?: string) =>
 /** A logo printed in ink on paper. */
 const InkLogo: React.FC<{ logo?: LogoData; size: number; color?: string }> = ({ logo, size, color = T.paperInk }) => {
   if (logo?.kind === "path") return <svg viewBox={logo.viewBox} width={size} height={size}><path d={logo.path} fill={color} /></svg>;
+  if (logo?.kind === "svg" && logo.color)
+    return <div style={{ width: size, height: size, display: "flex", borderRadius: size * 0.16, overflow: "hidden" }} dangerouslySetInnerHTML={{ __html: logo.svg.replace("<svg", '<svg width="100%" height="100%" preserveAspectRatio="xMidYMid meet"') }} />;
   if (logo?.kind === "svg")
     return <div style={{ width: size, height: size, display: "flex", filter: "brightness(0)", opacity: 0.88 }} dangerouslySetInnerHTML={{ __html: logo.svg.replace("<svg", '<svg width="100%" height="100%" preserveAspectRatio="xMidYMid meet"') }} />;
   if (logo?.kind === "monogram")

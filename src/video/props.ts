@@ -80,7 +80,7 @@ export function loadEpisode(dir: string, dateRange?: string): LoadedEpisode {
   const missingLogos: string[] = [];
   for (const n of names) {
     const l = reg.resolve(n);
-    logos[n] = l.kind === "path" ? { kind: "path", path: l.path, viewBox: l.viewBox, title: l.title } : l.kind === "svg" ? { kind: "svg", svg: l.svg, title: l.title } : { kind: "monogram", text: l.text, title: l.title };
+    logos[n] = l.kind === "path" ? { kind: "path", path: l.path, viewBox: l.viewBox, title: l.title } : l.kind === "svg" ? { kind: "svg", svg: l.svg, title: l.title, ...(l.color ? { color: true } : {}) } : { kind: "monogram", text: l.text, title: l.title };
     if (l.kind === "monogram") missingLogos.push(n);
   }
 
