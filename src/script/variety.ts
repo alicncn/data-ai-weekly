@@ -53,7 +53,7 @@ export function shownNumbers(b: Beat): string[] {
   return texts.flatMap((t) => t.match(/\d+(?:[.,]\d+)?/g) ?? []).map((n) => n.replace(/,/g, ""));
 }
 
-const NUMBER_WORDS: Record<string, string> = { one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10", twelve: "12", fifteen: "15", twenty: "20", thirty: "30", fifty: "50", hundred: "100" };
+const NUMBER_WORDS: Record<string, string> = { zero: "0", one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10", twelve: "12", fifteen: "15", twenty: "20", thirty: "30", fifty: "50", hundred: "100" };
 
 /** All numbers in a text, digits or simple number words ("two times" → 2). */
 export function numbersIn(text: string): Set<string> {

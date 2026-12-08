@@ -23,8 +23,12 @@ const cutFor = (seg: number, k: number): Cut => CUTS[(seg * 2 + k) % CUTS.length
 const ConceptView: React.FC<{ b: Beat; props: EpisodeProps }> = ({ b, props }) => {
   const c = b.concept!;
   switch (c.name) {
-    case "moe":
-      return <MoERouting experts={c.experts ?? 8} active={c.active ?? 2} total={c.total} activeLabel={c.activeLabel} caption={c.caption} />;
+    case "moe": {
+      // Draw at most 8 experts; real counts (e.g. 8 of 256) go in the caption.
+      const experts = c.experts ?? 8, shown = Math.min(experts, 8);
+      const active = Math.max(1, Math.min(shown - 1, Math.round(((c.active ?? 2) / experts) * shown)));
+      return <MoERouting experts={shown} active={active} total={c.total} activeLabel={c.activeLabel} caption={c.caption} />;
+    }
     case "quantization":
       return <Quantization steps={c.steps?.length ? c.steps : undefined} caption={c.caption} />;
     case "batching-noise":
