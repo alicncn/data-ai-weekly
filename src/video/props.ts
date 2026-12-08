@@ -64,6 +64,11 @@ export function loadEpisode(dir: string, dateRange?: string): LoadedEpisode {
     for (const s of b.stats ?? []) if (s.entity) names.add(s.entity);
     if (b.sourceUrl && sources[b.sourceUrl]) names.add(sources[b.sourceUrl]!.sourceName);
   }
+  // Publishers on the front-page clippings.
+  for (const seg of script.segments) {
+    const src = seg.references.map((u) => sources[u]).find(Boolean);
+    if (src) names.add(src.sourceName);
+  }
   const logos: Record<string, LogoData> = {};
   const missingLogos: string[] = [];
   for (const n of names) {

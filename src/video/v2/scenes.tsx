@@ -4,16 +4,11 @@ import type { Beat } from "../../script/schema.js";
 import type { EpisodeProps, SourceInfo } from "../timeline.js";
 import { countUp } from "./GraphScene.js";
 import { Badge, BrowserWindow, Highlighted, useAppear, useProgress, useRamp } from "./primitives.js";
+import { Masthead } from "./FrontPage.js";
 import { T, tone } from "./theme.js";
 
-/** Cut text at a sentence or word boundary, with an ellipsis. */
-export function clip(text: string, max: number): string {
-  if (text.length <= max) return text;
-  const cut = text.slice(0, max);
-  const sentence = cut.lastIndexOf(". ");
-  if (sentence > max * 0.6) return cut.slice(0, sentence + 1);
-  return cut.slice(0, cut.lastIndexOf(" ")).replace(/[,;:]$/, "") + "…";
-}
+export { clip } from "./text.js";
+import { clip } from "./text.js";
 
 const fmtDate = (iso?: string) =>
   iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "";
@@ -77,28 +72,28 @@ const SourceLine: React.FC<{ s?: SourceInfo; extra?: string }> = ({ s, extra }) 
   </div>
 );
 
-/** Minimal headline card (also the chapter card when `chapter` is set). */
-export const HeadlineScene: React.FC<{ beat: Beat; props: EpisodeProps; chapter?: { label: string; heading: string } }> = ({ beat, props, chapter }) => {
+/** Minimal headline card. */
+export const HeadlineScene: React.FC<{ beat: Beat; props: EpisodeProps }> = ({ beat, props }) => {
   const s = props.sources[beat.sourceUrl ?? ""];
   const kicker = useAppear(0, 12);
   const head = useAppear(6, 24);
   const body = useAppear(16, 18);
-  const title = chapter ? chapter.heading : beat.title ?? s?.title ?? "";
+  const title = beat.title ?? s?.title ?? "";
   return (
     <AbsoluteFill style={{ padding: "0 230px", justifyContent: "center" }}>
       <div style={{ position: "relative", height: 640 }}>
         <div style={{ ...kicker, color: "#F5C84A", fontFamily: T.display, fontWeight: 700, fontSize: 22, letterSpacing: "0.22em", textTransform: "uppercase" }}>
-          {chapter ? chapter.label : "Data & AI Weekly"}
+          {s?.sourceName ?? ""}
         </div>
         <div style={{ ...head, marginTop: 26, color: T.ink, fontFamily: T.display, fontWeight: 700, fontSize: title.length > 80 ? 64 : 78, lineHeight: 1.12, letterSpacing: "-0.01em" }}>
           <Highlighted text={title} phrase={beat.highlight} at={26} color={T.markerBlue} ink="#fff" />
         </div>
-        {!chapter && s?.summary && (
+        {s?.summary && (
           <div style={{ ...body, marginTop: 34, color: T.soft, fontFamily: T.display, fontSize: 30, lineHeight: 1.5, maxWidth: 1350 }}>
             {clip(s.summary, 260)}
           </div>
         )}
-        {!chapter && <SourceLine s={s} />}
+        {s && <SourceLine s={s} />}
       </div>
     </AbsoluteFill>
   );
@@ -251,10 +246,12 @@ export const MetalTitle: React.FC<{ lines: string[]; sub?: string }> = ({ lines,
 };
 
 export const OutroScene: React.FC<{ week: string }> = ({ week }) => {
-  const a = useAppear(0, 20);
-  const b = useAppear(16, 20);
+  const m = useAppear(0, 16);
+  const a = useAppear(8, 20);
+  const b = useAppear(22, 20);
   return (
     <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", textAlign: "center", fontFamily: T.display }}>
+      <div style={{ ...m, marginBottom: 60 }}><Masthead size={84} color="#F2ECDF" /></div>
       <div style={{ ...a, color: T.ink, fontSize: 96, fontWeight: 800, letterSpacing: "-0.01em" }}>That's the week.</div>
       <div style={{ ...b, marginTop: 34, color: T.soft, fontSize: 36, lineHeight: 1.5 }}>
         Every source is linked in the description.

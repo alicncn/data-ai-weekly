@@ -52,3 +52,9 @@ entities:
   - { name: DuckDB, logo: "si:duckdb" }
   - { name: PostgreSQL, aliases: [Postgres], logo: "si:postgresql" }
   - { name: llama.cpp, aliases: [llamacpp], logo: "si:ollama" }
+  - { name: NVIDIA, aliases: [Nvidia, NVIDIA Blackwell, Blackwell], logo: "si:nvidia" }
+  - { name: vLLM, logo: "si:vllm" }
+  - { name: GitHub, logo: "si:github" }
+  - { name: X, aliases: [Twitter], logo: "si:x" }
+  - { name: Meta, aliases: [Llama, Meta AI], logo: "si:meta" }
+  - { name: Mistral AI, aliases: [Mistral], logo: "si:mistralai" }

@@ -120,14 +120,3 @@ export const BrowserWindow: React.FC<{ url: string; tab: string; tabIcon?: React
     <div style={{ flex: 1, position: "relative", overflow: "hidden" }}>{children}</div>
   </div>
 );
-
-/** Small chip in the top-left: section label and chapter title. */
-export const ChapterChip: React.FC<{ label: string; heading: string }> = ({ label, heading }) => {
-  const s = useAppear(4, 10);
-  return (
-    <div style={{ ...s, position: "absolute", left: 80, top: 56, display: "flex", alignItems: "center", gap: 16, fontFamily: T.font }}>
-      <div style={{ padding: "8px 16px", borderRadius: 999, background: "rgba(122,77,240,0.18)", border: "1.5px solid rgba(150,110,255,0.45)", color: "#CDBBFF", fontFamily: T.mono, fontSize: 20, letterSpacing: "0.12em", textTransform: "uppercase" }}>{label}</div>
-      <div style={{ color: T.muted, fontSize: 24, maxWidth: 1100, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{heading}</div>
-    </div>
-  );
-};

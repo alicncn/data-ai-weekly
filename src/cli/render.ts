@@ -3,7 +3,7 @@ import { parseArgs } from "node:util";
 import { formatClock, FPS } from "../video/model.js";
 import { loadEpisode } from "../video/props.js";
 import { renderStills, renderVideo } from "../video/render.js";
-import { planEpisode } from "../video/timeline.js";
+import { planEpisode, slideCounters } from "../video/timeline.js";
 
 const { values } = parseArgs({
   options: {
@@ -29,6 +29,10 @@ const generated = new Date(script.generatedAt);
 ep.props.dateRange = `${fmt(new Date(generated.getTime() - 7 * 86_400_000))} – ${fmt(generated)}`;
 if (ep.estimated) console.log("No narration found: using estimated timing (preview only).");
 if (ep.missingLogos.length) console.log(`::warning::No logo for: ${ep.missingLogos.join(", ")} (shown as monograms; add them to config/entities.yaml)`);
+
+// House rule: nothing on screen may read like a slide counter ("Story 1/3").
+const counters = slideCounters(script);
+if (counters.length) throw new Error(`Slide-like counters in on-screen text: ${counters.join(" | ")}`);
 
 const plans = planEpisode(ep.props);
 const outDir = `${dir}/video`;

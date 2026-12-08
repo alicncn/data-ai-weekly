@@ -13,6 +13,13 @@ export const T = {
   amber: "#F5B94A",
   font: "'Inter Variable', Inter, system-ui, sans-serif",
   display: "'Space Grotesk Variable', 'Space Grotesk', 'Inter Variable', sans-serif",
+  /** Masthead: the channel name, like a magazine nameplate. */
+  masthead: "'Playfair Display Variable', 'Playfair Display', Georgia, serif",
+  /** Clipping headlines and body copy on the front page. */
+  serif: "'Source Serif 4 Variable', 'Source Serif 4', Georgia, serif",
+  paper: "#F2ECDF",
+  paperInk: "#1A1814",
+  paperMuted: "#6B6256",
   mono: "'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace",
   tones: {
     neutral: { from: "#3D49D6", to: "#6A7BFF", glow: "rgba(100,120,255,0.55)", text: "#F2F4FA", value: "#C9D2FF" },

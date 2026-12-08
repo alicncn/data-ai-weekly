@@ -7,6 +7,8 @@ import type { EpisodeProps } from "./timeline.js";
 
 export interface RenderOptions {
   props: EpisodeProps;
+  /** Composition to render (default "Episode"). */
+  composition?: "Episode" | "StyleReel";
   /** Narration mp3 to copy into the bundle (omit for silent stills). */
   audioPath?: string;
   /** Chrome / Chromium binary; Remotion downloads its own when unset. */
@@ -35,7 +37,7 @@ async function prepare(opts: RenderOptions) {
     }),
   });
   const inputProps = props as unknown as Record<string, unknown>;
-  const composition = await selectComposition({ serveUrl, id: "Episode", inputProps, browserExecutable: opts.browserExecutable });
+  const composition = await selectComposition({ serveUrl, id: opts.composition ?? "Episode", inputProps, browserExecutable: opts.browserExecutable });
   return { serveUrl, composition, inputProps };
 }
 

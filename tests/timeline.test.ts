@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Script } from "../src/script/schema.js";
-import { findCue, graphState, layoutGraph, normWord, planEpisode } from "../src/video/timeline.js";
+import { readFileSync, readdirSync } from "node:fs";
+import { findCue, frontPageItems, graphState, introHighlights, layoutGraph, normWord, planEpisode, slideCounters } from "../src/video/timeline.js";
+import { placeClippings } from "../src/video/v2/FrontPage.js";
 import { FPS, LEAD_IN } from "../src/video/model.js";
 
 const seg = (type: Script["segments"][number]["type"], narration: string, beats: Script["segments"][number]["beats"] = []) => ({
@@ -55,10 +57,47 @@ describe("timeline", () => {
     expect(story!.graph?.nodes.d?.card).toBe(true);
   });
 
-  it("shows a chapter card when the first cue comes late", () => {
+  it("never inserts a section card: the first visual covers a late cue", () => {
     const late = { ...script, segments: [script.segments[0]!, { ...script.segments[1]!, beats: script.segments[1]!.beats.slice(1) }] };
     const [, story] = planEpisode({ script: late, timing, words });
-    expect(story!.beats.map((b) => [b.beat.kind, b.index])).toEqual([["headline", -1], ["stat", 0]]);
+    expect(story!.beats.map((b) => [b.beat.kind, b.index])).toEqual([["stat", 0]]);
+    expect(story!.beats[0]!.from).toBe(story!.from);
+  });
+
+  it("lights up front-page clippings from intro beats, or in turn without them", () => {
+    const withRefs = { ...script, segments: [script.segments[0]!, { ...script.segments[1]!, references: ["https://a.example/x"] }] };
+    const cued = introHighlights(withRefs, [{ beat: { cue: "x", kind: "headline", sourceUrl: "https://a.example/x" }, start: 40 }], 0, 100);
+    expect(cued).toEqual([{ segment: 1, from: 40 }]);
+    const spread = introHighlights(withRefs, [], 0, 100);
+    expect(spread).toEqual([{ segment: 1, from: 22 }]);
+    const [intro] = planEpisode({ script: withRefs, timing, words });
+    expect(intro!.highlights).toHaveLength(1);
+  });
+
+  it("builds the front page from the episode: lead, stories, paper, column", () => {
+    const s = (type: Parameters<typeof seg>[0], h: string) => ({ ...seg(type, "x"), heading: h, references: [`https://e.com/${h}`] });
+    const ep = { ...script, segments: [seg("cold-open", "x"), seg("intro", "x"), s("story", "A"), s("story", "B"), s("brief", "C"), s("paper", "D"), seg("outro", "x")] };
+    const sources = { "https://e.com/A": { url: "", title: "", sourceName: "AWS", domain: "", path: "" } };
+    const items = frontPageItems({ script: ep, sources });
+    expect(items.map((i) => [i.headline, i.size])).toEqual([["A", "lead"], ["B", "large"], ["C", "small"], ["D", "medium"]]);
+    expect(items[0]!.publisher).toBe("AWS");
+    const { placed, column } = placeClippings(items);
+    expect(placed).toHaveLength(4);
+    expect(column.map((c) => c.headline)).toEqual(["C"]);
+  });
+
+  it("rejects slide-like counters in screen text", () => {
+    const bad = { ...script, segments: [{ ...script.segments[1]!, heading: "Story 1/3: Athena" }] };
+    expect(slideCounters(bad)).toEqual(["Story 1/3: Athena"]);
+    expect(slideCounters(script)).toEqual([]);
+  });
+
+  it("keeps progress bars and slide chips out of the video code", () => {
+    const dir = "src/video/v2";
+    for (const f of readdirSync(dir)) {
+      const src = readFileSync(`${dir}/${f}`, "utf8");
+      expect(src, f).not.toMatch(/ChapterChip|ProgressBar|const Progress\b|Story \$\{|of \$\{\w*[Cc]ount/);
+    }
   });
 
   it("lays out nodes left to right along edges without overlap", () => {
