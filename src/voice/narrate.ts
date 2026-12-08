@@ -11,7 +11,7 @@ export interface NarrationTiming {
   file: string;
   duration: number;
   gapSeconds: number;
-  segments: { index: number; heading: string; type: string; storyId?: string; start: number; end: number; timestamps: "engine" | "estimated" }[];
+  segments: { index: number; heading: string; type: string; storyIds?: string[]; start: number; end: number; timestamps: "engine" | "estimated" }[];
 }
 
 export interface NarrateOptions {
@@ -61,7 +61,7 @@ export async function narrate(opts: NarrateOptions): Promise<NarrationTiming> {
       index: i + 1,
       heading: seg.heading,
       type: seg.type,
-      ...(seg.storyId ? { storyId: seg.storyId } : {}),
+      ...(seg.storyIds.length ? { storyIds: seg.storyIds } : {}),
       start: round(t),
       end: round(t + duration),
       timestamps: clip.words.length ? "engine" : "estimated",

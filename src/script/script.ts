@@ -1,7 +1,8 @@
 import type { Llm } from "../editorial/llm.js";
 import type { EditorialResult } from "../editorial/schema.js";
 import { SCRIPT_SYSTEM } from "./prompts.js";
-import { Script, ScriptDraft } from "./schema.js";
+import { Script, ScriptDraft, type Beat } from "./schema.js";
+import { checkCues, checkTone } from "./tone.js";
 
 export interface ScriptOptions {
   llm: Llm & { model?: string };
@@ -34,6 +35,7 @@ export function planText(e: EditorialResult): string {
       `STORY id=${s.id} section=${s.section}`,
       `Headline: ${s.headline}`,
       `Primary link: ${it.url} (${it.sourceName}, ${it.publishedAt.slice(0, 10)})`,
+      `Source title: ${it.title}`,
       `Source summary: ${it.summary}`,
       `Why it matters: ${s.whyItMatters}`,
       `Practical takeaway: ${s.practicalTakeaway}`,
@@ -43,7 +45,7 @@ export function planText(e: EditorialResult): string {
     );
   }
   const dd = e.references[e.selection.deepDive.id];
-  if (dd) lines.push(`DEEP DIVE id=${dd.id}: ${dd.title} — ${dd.url}`, `Why: ${e.selection.deepDive.reason}`);
+  if (dd) lines.push(`DEEP DIVE (preferred paper to explain) id=${dd.id}: ${dd.title} — ${dd.url}`, `Why: ${e.selection.deepDive.reason}`);
   return lines.join("\n");
 }
 
@@ -55,17 +57,53 @@ export function referenceList(e: EditorialResult) {
   return ids.map((id, i) => ({ n: i + 1, title: e.references[id]!.title, source: e.references[id]!.sourceName, url: e.references[id]!.url }));
 }
 
-/** Check a draft against the plan; returns problems that are worth a revision. */
+/** Hard rules: a draft that breaks one gets a revision. */
 export function checkDraft(d: ScriptDraft, e: EditorialResult, minWords: number, maxWords: number): string[] {
   const problems: string[] = [];
   const words = d.segments.reduce((n, s) => n + countWords(s.narration), 0);
   if (words < minWords || words > maxWords) problems.push(`narration is ${words} words; it must be ${minWords}-${maxWords}`);
-  const covered = new Set(d.segments.map((s) => s.storyId));
+  const covered = new Set(d.segments.flatMap((s) => s.storyIds));
   const missing = e.selection.stories.filter((s) => !covered.has(s.id)).map((s) => s.headline);
   if (missing.length) problems.push(`missing stories: ${missing.join("; ")}`);
-  if (d.segments[0]?.type !== "intro") problems.push("first segment must be the intro");
-  if (d.segments.at(-1)?.type !== "outro") problems.push("last segment must be the outro");
+  const types = d.segments.map((s) => s.type);
+  if (types[0] !== "cold-open") problems.push("first segment must be the cold-open");
+  if (types[1] !== "intro") problems.push("second segment must be the intro");
+  if (types.at(-1) !== "outro") problems.push("last segment must be the outro");
+  const count = (t: string) => types.filter((x) => x === t).length;
+  if (count("paper") !== 1) problems.push(`there must be exactly one paper segment (found ${count("paper")})`);
+  if (count("quick-hits") > 1) problems.push("there must be at most one quick-hits segment");
+  if (d.segments.some((s) => s.type !== "intro" && s.type !== "outro" && s.type !== "cold-open" && s.beats.length === 0)) {
+    problems.push("every story, brief, quick-hits and paper segment needs beats");
+  }
   return problems;
+}
+
+/** Tone and cue problems worth one revision (a few small ones are tolerated). */
+export function softProblems(d: ScriptDraft): string[] {
+  const tone = checkTone(d).issues;
+  const cues = checkCues(d);
+  const hype = tone.filter((t) => t.startsWith("hype"));
+  return hype.length || tone.length >= 3 || cues.length >= 4 ? [...tone, ...cues] : [];
+}
+
+/** Keep only beats the renderer can use; return what was dropped. */
+export function cleanBeats(beats: Beat[], refs: string[], narration: string): { beats: Beat[]; dropped: string[] } {
+  const dropped: string[] = [];
+  const cueOk = new Set(checkCues({ title: "", segments: [{ type: "story", storyIds: [], heading: "", narration, beats, terms: [], references: [] }] }).map((p) => p.match(/cue "(.*)" is not/)?.[1]));
+  const kept = beats.filter((b) => {
+    const needsSource = b.kind === "source-page" || b.kind === "headline" || b.kind === "quote";
+    const bad =
+      cueOk.has(b.cue) ? "cue not in narration" :
+      needsSource && (!b.sourceUrl || !refs.includes(b.sourceUrl)) ? "source not in the segment's references" :
+      b.kind === "graph" && !b.nodes?.length && !b.edges?.length && !b.focus ? "empty graph beat" :
+      (b.kind === "stat" || b.kind === "compare") && !b.stats?.length ? "no stats" :
+      b.kind === "quote" && !b.quote ? "no quote" :
+      b.kind === "terminal" && !b.code?.lines.length ? "no code" :
+      b.kind === "term" && !b.term ? "no term" : "";
+    if (bad) dropped.push(`${b.kind} "${b.cue}": ${bad}`);
+    return !bad;
+  });
+  return { beats: kept, dropped };
 }
 
 export async function writeScript(opts: ScriptOptions): Promise<Script> {
@@ -88,8 +126,9 @@ export async function writeScript(opts: ScriptOptions): Promise<Script> {
     prompt: `Editor's plan:\n\n${plan}`,
   });
 
-  // One revision at most, only when the draft breaks a hard rule (saves usage).
-  let problems = checkDraft(draft, editorial, minWords, maxWords);
+  // One revision at most, only when the draft breaks a hard rule or the tone
+  // check finds real problems (saves usage).
+  let problems = [...checkDraft(draft, editorial, minWords, maxWords), ...softProblems(draft)];
   if (problems.length) {
     log(`Revising: ${problems.join(" | ")}`);
     draft = await llm.json({
@@ -101,6 +140,7 @@ export async function writeScript(opts: ScriptOptions): Promise<Script> {
     });
     problems = checkDraft(draft, editorial, minWords, maxWords);
   }
+  const tone = checkTone(draft);
 
   // Segments may only cite URLs from the editorial (traceable references).
   const known = new Set(Object.values(editorial.references).map((r) => r.url));
@@ -108,15 +148,22 @@ export async function writeScript(opts: ScriptOptions): Promise<Script> {
   const segments = draft.segments.map((s) => {
     const unknown = s.references.filter((u) => !known.has(u));
     if (unknown.length) warnings.push(`"${s.heading}" cited URLs outside the plan (removed): ${unknown.join(", ")}`);
-    const story = s.storyId ? editorial.selection.stories.find((x) => x.id === s.storyId) : undefined;
     const refs = s.references.filter((u) => known.has(u));
-    if (story && !refs.length) refs.push(editorial.references[story.id]!.url);
+    for (const id of s.storyIds) {
+      const url = editorial.references[id]?.url;
+      if (url && !refs.includes(url)) refs.push(url);
+    }
+    const { beats, dropped } = cleanBeats(s.beats, refs, s.narration);
+    if (dropped.length) warnings.push(`"${s.heading}" dropped beats: ${dropped.join("; ")}`);
+    const nodes = new Set(beats.flatMap((b) => b.nodes ?? []).map((n) => n.id));
+    if (nodes.size > 6) warnings.push(`"${s.heading}" diagram has ${nodes.size} nodes (max 6)`);
     const words = countWords(s.narration);
-    return { ...s, onScreen: s.onScreen.slice(0, 3), references: refs, words, estimatedSeconds: Math.round((words / wpm) * 60) };
+    return { ...s, beats, references: refs, words, estimatedSeconds: Math.round((words / wpm) * 60) };
   });
   const totalWords = segments.reduce((n, s) => n + s.words, 0);
 
   return Script.parse({
+    version: 2,
     title: draft.title,
     week: editorial.week,
     generatedAt: new Date().toISOString(),
@@ -126,6 +173,7 @@ export async function writeScript(opts: ScriptOptions): Promise<Script> {
     totalWords,
     estimatedSeconds: Math.round((totalWords / wpm) * 60),
     references: referenceList(editorial),
-    warnings,
+    tone,
+    warnings: [...warnings, ...tone.issues.map((i) => `tone: ${i}`)],
   });
 }

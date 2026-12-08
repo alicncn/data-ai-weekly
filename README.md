@@ -83,14 +83,29 @@ picks the model.
 ## Phase 2b: script (Claude)
 
 `npm run script` turns the week's `editorial.json` into `script.json` and
-`script.md`: intro, one segment per story, deep dive and outro. The word
+`script.md` (format v2). An episode is a cold open, the channel intro, three
+main stories, 3–4 briefs, one quick-hits round, one paper explained (question,
+method, findings, what it means; the link comes last), and an outro. The word
 budget comes from the narrator's pace (default 120 wpm, measured on the cloned
-voice): 1,020–1,124 words, so the episode stays under 10 minutes. Claude opens each story's primary link with
-WebFetch before writing, attributes claims ("AWS says…"), explains terms
-inline, and lists on-screen bullets and term cards per segment. Segments may
-only cite URLs from the editorial; the description's numbered reference list
-is built from it without Claude. One call, plus one revision only if the
-length or story coverage is off.
+voice): 1,020–1,124 words, so the episode stays under 10 minutes.
+
+The voice is conversational: it talks to the viewer, opens each story with a
+hook, keeps sentences short, and the narrator may add a clearly framed
+opinion. Terms are not defined in the narration; they go to on-screen cards.
+Claude opens each story's primary link with WebFetch before writing and
+attributes claims ("AWS says…"). Segments may only cite URLs from the
+editorial; the description's numbered reference list is built without Claude.
+
+Each segment also carries a visual plan: beats (`source-page`, `headline`,
+`quote`, `graph`, `stat`, `compare`, `terminal`, `term`), each starting at a
+cue phrase from the narration so the video can time it to the voice.
+
+`src/script/tone.ts` checks the draft locally, without Claude: average and
+maximum sentence length, dictionary-style definitions, hype words, stock
+phrases, repeated openers, talking to the viewer, and that every cue is in the
+narration. One call, plus one revision only if a hard rule (length, coverage,
+episode shape) breaks or the tone check finds real problems. Beats that can't
+be rendered are dropped with a warning.
 
 GitHub Actions: `Write script` takes the run ID of a `Weekly sources and
 editorial` run and reuses its output, so nothing is collected or selected again.

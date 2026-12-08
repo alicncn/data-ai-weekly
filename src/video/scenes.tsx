@@ -35,7 +35,7 @@ export const StoryScene: React.FC<{ scene: Scene }> = ({ scene }) => {
   return (
     <AbsoluteFill style={{ padding: `170px ${theme.padX}px 120px`, fontFamily: theme.font, flexDirection: "row", gap: 80 }}>
       <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
-        <div style={chip}><Chip color={scene.type === "deep-dive" ? theme.accent2 : theme.accent}>{scene.label}</Chip></div>
+        <div style={chip}><Chip color={scene.type === "paper" ? theme.accent2 : theme.accent}>{scene.label}</Chip></div>
         <div style={{ ...head, marginTop: 36, fontSize: headingSize(scene.heading), lineHeight: 1.12, fontWeight: 750, color: theme.text, letterSpacing: "-0.015em" }}>
           {scene.heading}
         </div>

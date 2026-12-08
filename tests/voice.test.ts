@@ -94,10 +94,10 @@ describe("narrate (real ffmpeg)", () => {
 
   it("voices each segment, joins with pauses, writes SRT and timing", async () => {
     const script = Script.parse({
-      title: "T", week: "2026-W50", generatedAt: "x", model: "m", wordsPerMinute: 150, totalWords: 9, estimatedSeconds: 4, references: [], warnings: [],
+      version: 2, title: "T", week: "2026-W50", generatedAt: "x", model: "m", wordsPerMinute: 150, totalWords: 9, estimatedSeconds: 4, references: [], tone: { avgSentenceWords: 3, issues: [] }, warnings: [],
       segments: [
-        { type: "intro", heading: "Intro", narration: "Hello there. Welcome.", onScreen: [], terms: [], references: [], words: 3, estimatedSeconds: 1 },
-        { type: "outro", heading: "Outro", narration: "That is the week.", onScreen: [], terms: [], references: [], words: 4, estimatedSeconds: 2 },
+        { type: "intro", storyIds: [], heading: "Intro", narration: "Hello there. Welcome.", beats: [], terms: [], references: [], words: 3, estimatedSeconds: 1 },
+        { type: "outro", storyIds: [], heading: "Outro", narration: "That is the week.", beats: [], terms: [], references: [], words: 4, estimatedSeconds: 2 },
       ],
     });
     let i = 0;

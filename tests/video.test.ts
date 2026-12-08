@@ -3,15 +3,17 @@ import { FPS, LEAD_IN, TAIL, buildScenes, chapters, formatClock, revealAt, total
 import type { Script } from "../src/script/schema.js";
 import type { NarrationTiming } from "../src/voice/narrate.js";
 
-const seg = (type: "intro" | "story" | "deep-dive" | "outro", heading: string, refs: string[] = []) => ({
-  type, heading, narration: "x", onScreen: ["a", "b", "c", "d"], terms: [{ term: "T", explanation: "E" }], references: refs, words: 1, estimatedSeconds: 1,
+const seg = (type: Script["segments"][number]["type"], heading: string, refs: string[] = []) => ({
+  type, storyIds: [], heading, narration: "x", terms: [{ term: "T", explanation: "E" }], references: refs, words: 1, estimatedSeconds: 1,
+  beats: ["a", "b", "c", "d"].map((title) => ({ cue: "x", kind: "headline" as const, title })),
 });
 
 const script: Script = {
-  title: "T", week: "2026-W50", generatedAt: "2026-12-07T00:00:00Z", model: "opus", wordsPerMinute: 120,
-  segments: [seg("intro", "Hi"), seg("story", "A", ["u1", "u2", "u1"]), seg("story", "B", ["u2"]), seg("deep-dive", "Deep"), seg("outro", "Bye")],
+  version: 2, title: "T", week: "2026-W50", generatedAt: "2026-12-07T00:00:00Z", model: "opus", wordsPerMinute: 120,
+  segments: [seg("intro", "Hi"), seg("story", "A", ["u1", "u2", "u1"]), seg("story", "B", ["u2"]), seg("paper", "Deep"), seg("outro", "Bye")],
   totalWords: 5, estimatedSeconds: 5,
   references: [{ n: 1, title: "t1", source: "S1", url: "u1" }, { n: 2, title: "t2", source: "S2", url: "u2" }],
+  tone: { avgSentenceWords: 1, issues: [] },
   warnings: [],
 };
 const timing: NarrationTiming = {
@@ -34,7 +36,7 @@ describe("video model", () => {
     const [, a, b, deep, outro] = buildScenes(script, timing);
     expect(a!.label).toBe("Story 1 of 2");
     expect(b!.label).toBe("Story 2 of 2");
-    expect(deep!.label).toBe("Deep dive");
+    expect(deep!.label).toBe("Paper");
     expect(outro!.label).toBe("Wrap-up");
     expect(a!.sources.map((s) => s.n)).toEqual([1, 2]);
     expect(a!.bullets).toHaveLength(3);

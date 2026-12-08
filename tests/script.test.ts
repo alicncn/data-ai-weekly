@@ -22,14 +22,25 @@ const editorial = EditorialResult.parse({
   shortlist: [], stats: { candidates: 3, discovered: 0, screened: 3, screenFailures: 0 },
 });
 
-const words = (n: number) => Array.from({ length: n }, () => "word").join(" ");
+/** n words in short sentences that talk to "you" (passes the tone check). */
+const words = (n: number) => Array.from({ length: n }, (_, i) => (["You", "know", "this", "one", "well."] as const)[i % 5]).join(" ");
+const beat = (extra: Record<string, unknown> = {}) => ({ cue: "You know this one", kind: "graph", nodes: [{ id: "n1", label: "DuckDB", entity: "DuckDB" }], ...extra });
 const draft = (storyWords: number, refs = ["https://a.test/1"]) => ({
   title: "Data and AI Weekly: test",
   segments: [
-    { type: "intro", heading: "Intro", narration: words(70), onScreen: ["x"], terms: [], references: [] },
-    { type: "story", storyId: "a1", heading: "A", narration: words(storyWords), onScreen: ["1", "2", "3", "4"], terms: [{ term: "MoE", explanation: "experts" }], references: refs },
-    { type: "story", storyId: "b1", heading: "B", narration: words(storyWords), onScreen: [], terms: [], references: [] },
-    { type: "outro", heading: "Outro", narration: words(50), onScreen: [], terms: [], references: [] },
+    { type: "cold-open", storyIds: [], heading: "Cold open", narration: words(40), beats: [], terms: [], references: [] },
+    { type: "intro", storyIds: [], heading: "Intro", narration: words(30), beats: [], terms: [], references: [] },
+    {
+      type: "story", storyIds: ["a1"], heading: "A", narration: words(storyWords), terms: [{ term: "MoE", explanation: "experts" }], references: refs,
+      beats: [
+        { cue: "You know this one", kind: "source-page", sourceUrl: "https://a.test/1", highlight: "A one" },
+        beat(),
+        { cue: "not in the narration", kind: "stat", stats: [{ label: "x", value: 2 }] },
+        { cue: "this one well", kind: "headline", sourceUrl: "https://elsewhere.test" },
+      ],
+    },
+    { type: "paper", storyIds: ["b1"], heading: "B", narration: words(storyWords), beats: [beat()], terms: [], references: [] },
+    { type: "outro", storyIds: [], heading: "Outro", narration: words(50), beats: [], terms: [], references: [] },
   ],
 });
 
@@ -49,7 +60,8 @@ describe("script", () => {
     expect(p).toContain("Primary link: https://a.test/1");
     expect(p).toContain("Related links: https://a.test/2");
     expect(p).toContain("MoE = experts");
-    expect(p).toContain("DEEP DIVE id=b1");
+    expect(p).toContain("Source title: A one");
+    expect(p).toContain("DEEP DIVE (preferred paper to explain) id=b1");
   });
 
   it("reference list is numbered in episode order without duplicates", () => {
@@ -63,12 +75,16 @@ describe("script", () => {
     const s = await writeScript({ llm, editorial, minWords: 1300, maxWords: 1600, wordsPerMinute: 150 });
     expect(llm.requests).toHaveLength(1);
     expect(llm.requests[0]!.tools).toEqual(["WebFetch"]);
-    expect(s.totalWords).toBe(70 + 700 + 700 + 50);
+    expect(s.version).toBe(2);
+    expect(s.totalWords).toBe(40 + 30 + 700 + 700 + 50);
     expect(s.estimatedSeconds).toBe(Math.round((1520 / 150) * 60));
-    expect(s.segments[1]!.references).toEqual(["https://a.test/1"]);
-    expect(s.segments[1]!.onScreen).toHaveLength(3);
-    expect(s.segments[2]!.references).toEqual(["https://b.test/1"]); // filled from the story's primary link
+    expect(s.segments[2]!.references).toEqual(["https://a.test/1"]);
+    expect(s.segments[3]!.references).toEqual(["https://b.test/1"]); // filled from the story's primary link
     expect(s.warnings.some((w) => w.includes("invented.test"))).toBe(true);
+    // Beats with a cue outside the narration or a foreign source are dropped.
+    expect(s.segments[2]!.beats.map((b) => b.kind)).toEqual(["source-page", "graph"]);
+    expect(s.warnings.some((w) => w.includes("dropped beats") && w.includes("cue not in narration") && w.includes("source not in"))).toBe(true);
+    expect(s.tone.issues).toEqual(['5 segments open with "you"']);
   });
 
   it("revises once when the draft is too short, then stops", async () => {
@@ -80,17 +96,39 @@ describe("script", () => {
     expect(s.warnings.some((w) => w.includes("words"))).toBe(true);
   });
 
+  it("revises once when the tone check finds hype", async () => {
+    const hyped = draft(700);
+    hyped.segments[2]!.narration += " A game-changer.";
+    const llm = new FakeLlm([hyped, draft(700)]);
+    await writeScript({ llm, editorial, minWords: 1300, maxWords: 1600, wordsPerMinute: 150 });
+    expect(llm.requests).toHaveLength(2);
+    expect(llm.requests[1]!.prompt).toContain('hype word "game-changer"');
+  });
+
   it("flags missing stories", () => {
     const d = draft(700);
-    d.segments.splice(2, 1);
-    expect(checkDraft(d as never, editorial, 1, 99999)).toEqual(["missing stories: Story B"]);
+    d.segments.splice(3, 1);
+    expect(checkDraft(d as never, editorial, 1, 99999)).toEqual([
+      "missing stories: Story B",
+      "there must be exactly one paper segment (found 0)",
+    ]);
+  });
+
+  it("requires the v2 episode shape", () => {
+    const d = draft(700);
+    d.segments.splice(0, 1);
+    const p = checkDraft(d as never, editorial, 1, 99999);
+    expect(p).toContain("first segment must be the cold-open");
+    expect(p).toContain("second segment must be the intro");
   });
 
   it("renders timestamps and references", async () => {
     const s = await writeScript({ llm: new FakeLlm([draft(700)]), editorial, minWords: 1300, maxWords: 1600, wordsPerMinute: 150 });
     const md = renderScript(s);
-    expect(md).toContain("## 0:00 · Intro");
+    expect(md).toContain("## 0:00 · Cold open");
     expect(md).toContain("## 0:28 · A [1]");
+    expect(md).toContain('- `graph` at "You know this one": + DuckDB [DuckDB]');
+    expect(md).toContain("Tone: average sentence 5 words · 1 issue(s)");
     expect(md).toContain("1. [A one](https://a.test/1) (Src)");
     expect(countWords("  a b\n c ")).toBe(3);
   });

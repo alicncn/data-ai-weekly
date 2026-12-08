@@ -23,7 +23,7 @@ export interface SceneBullet { text: string; at: number }
 
 export interface Scene {
   index: number;
-  type: "intro" | "story" | "deep-dive" | "outro";
+  type: Script["segments"][number]["type"];
   heading: string;
   /** Section label, e.g. "Story 3 of 9". */
   label: string;
@@ -52,6 +52,7 @@ export function buildScenes(script: Script, timing: NarrationTiming): Scene[] {
   const total = totalFrames(timing);
   const refByUrl = new Map(script.references.map((r) => [r.url, r]));
   const storyCount = script.segments.filter((s) => s.type === "story").length;
+  const LABELS: Record<string, string> = { "cold-open": "This week", brief: "Brief", "quick-hits": "Quick hits", paper: "Paper" };
   let storyNo = 0;
   const scenes = script.segments.map((seg, i): Scene => {
     const t = timing.segments[i];
@@ -65,15 +66,17 @@ export function buildScenes(script: Script, timing: NarrationTiming): Scene[] {
     const label =
       seg.type === "intro" ? "This week" :
       seg.type === "outro" ? "Wrap-up" :
-      seg.type === "deep-dive" ? "Deep dive" :
-      `Story ${storyNo} of ${storyCount}`;
+      seg.type === "story" ? `Story ${storyNo} of ${storyCount}` :
+      LABELS[seg.type] ?? seg.type;
     const seen = new Set<number>();
     const sources: SceneSource[] = [];
     for (const url of seg.references) {
       const r = refByUrl.get(url);
       if (r && !seen.has(r.n)) { seen.add(r.n); sources.push({ n: r.n, source: r.source, title: r.title }); }
     }
-    const bullets = seg.onScreen.slice(0, 3).map((text, j, arr) => ({ text, at: revealAt(j, arr.length, durationInFrames, 0.08, 0.6) }));
+    // Placeholder until the v2 scene renderer: headline-like beats as bullets.
+    const texts = seg.beats.flatMap((b) => (b.kind === "headline" && b.title ? [b.title] : [])).slice(0, 3);
+    const bullets = texts.map((text, j, arr) => ({ text, at: revealAt(j, arr.length, durationInFrames, 0.08, 0.6) }));
     const terms = seg.terms.slice(0, 2).map((t2, j, arr) => ({ ...t2, at: revealAt(j, arr.length, durationInFrames, 0.2, 0.55) }));
     return { index: i, type: seg.type, heading: seg.heading, label, from, durationInFrames, bullets, terms, sources };
   });

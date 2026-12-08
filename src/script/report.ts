@@ -1,17 +1,43 @@
 import type { Script } from "./schema.js";
 
+import type { Beat } from "./schema.js";
+
+/** One line describing what a beat shows. */
+export function beatSummary(b: Beat): string {
+  switch (b.kind) {
+    case "source-page":
+    case "headline":
+      return [b.title, b.highlight && `highlight "${b.highlight}"`, b.sourceUrl].filter(Boolean).join(" · ");
+    case "quote":
+      return `"${b.quote?.text}" (${b.quote?.speaker})`;
+    case "graph": {
+      const nodes = (b.nodes ?? []).map((n) => `${n.label}${n.entity ? ` [${n.entity}]` : ""}${n.value ? ` = ${n.value}` : ""}`);
+      const edges = (b.edges ?? []).map((e) => `${e.from}→${e.to}${e.state && e.state !== "normal" ? ` (${e.state})` : ""}`);
+      return [nodes.length && `+ ${nodes.join(", ")}`, edges.length && edges.join(", "), b.focus && `focus ${b.focus}`].filter(Boolean).join(" · ");
+    }
+    case "stat":
+    case "compare":
+      return (b.stats ?? []).map((x) => `${x.entity ? `${x.entity}: ` : ""}${x.label} ${x.prefix ?? ""}${x.value}${x.suffix ?? ""}${x.note ? ` (${x.note})` : ""}`).join(" · ");
+    case "terminal":
+      return `${b.code?.title}: ${b.code?.lines.join(" ⏎ ")}`;
+    case "term":
+      return `${b.term?.term}: ${b.term?.explanation}`;
+  }
+}
+
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
 /** Readable script for review: narration, on-screen text, timing, references. */
 export function renderScript(s: Script): string {
   const refNo = new Map(s.references.map((r) => [r.url, r.n]));
   const out = [`# ${s.title}`, "", `${s.week} · ${s.totalWords} words · ~${mmss(s.estimatedSeconds)} at ${s.wordsPerMinute} wpm`, ""];
+  out.push(`Tone: average sentence ${s.tone.avgSentenceWords} words${s.tone.issues.length ? ` · ${s.tone.issues.length} issue(s)` : " · no issues"}`, "");
   if (s.warnings.length) out.push("> **Check:** " + s.warnings.join(" · "), "");
   let t = 0;
   for (const seg of s.segments) {
     const refs = seg.references.map((u) => `[${refNo.get(u) ?? "?"}]`).join(" ");
     out.push(`## ${mmss(t)} · ${seg.heading} ${refs}`.trimEnd(), "", seg.narration, "");
-    if (seg.onScreen.length) out.push(`*On screen:* ${seg.onScreen.join(" · ")}`, "");
+    if (seg.beats.length) out.push("*Screen:*", "", ...seg.beats.map((b) => `- \`${b.kind}\` at "${b.cue}": ${beatSummary(b)}`), "");
     if (seg.terms.length) out.push(...seg.terms.map((x) => `- **${x.term}**: ${x.explanation}`), "");
     t += seg.estimatedSeconds;
   }
