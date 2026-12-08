@@ -21,6 +21,10 @@ on:
       segments:
         description: "Optional: voice only these segments (e.g. 2,3) into <week>-sample, for a cheap test"
         default: ""
+      turkish:
+        description: "Make Turkish subtitles (one Claude call)"
+        type: boolean
+        default: true
       reuse_run_id:
         description: "Optional: an earlier 'Narrate' run; segments whose text is unchanged reuse its voice (no Fish cost)"
         default: ""
@@ -76,6 +80,7 @@ jobs:
           REVOICE: ${{ inputs.revoice }}
       # Turkish subtitles must never cost a narration run: any failure here is a warning.
       - name: Turkish subtitles (Claude)
+        if: inputs.turkish
         continue-on-error: true
         run: |
           token="$(printf '%s' "$CLAUDE_CODE_OAUTH_TOKEN" | tr -d '[:space:]')"
