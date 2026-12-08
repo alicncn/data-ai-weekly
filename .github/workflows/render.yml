@@ -19,7 +19,7 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 200
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,6 +38,11 @@ jobs:
         run: npm run -s render -- ${WEEK:+--week "$WEEK"}
         env:
           WEEK: ${{ inputs.week }}
+      - name: Check for flash frames
+        run: |
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          pip install -q pillow
+          for f in data/weeks/*/video/*.mp4; do python3 scripts/check_frames.py "$f" | tee -a "$GITHUB_STEP_SUMMARY" || echo "::warning::Flash frames found in $f"; done
       - uses: actions/upload-artifact@v4
         with:
           name: video-${{ github.run_number }}
