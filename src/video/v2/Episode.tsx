@@ -4,16 +4,25 @@ import type { Beat } from "../../script/schema.js";
 import { FPS, LEAD_IN } from "../model.js";
 import { frontPageItems, planEpisode, type EpisodeProps, type SegmentPlan, type TimedBeat } from "../timeline.js";
 import { BatchingNoise, CacheTTL, EngineSwap, MoERouting, Quantization, ZeroETL } from "./concepts.js";
+import { FigureScene } from "./FigureScene.js";
 import { FrontPage } from "./FrontPage.js";
 import { GraphScene } from "./GraphScene.js";
 import { Backdrop, Drift, Shot, type BackdropKind, type Cut } from "./motion.js";
+import { DotField, EmbeddingCloud, Streamlines } from "./procedural.js";
 import { HeadlineScene, OutroScene, QuoteScene, SourcePageScene, StatScene, TermBubble } from "./scenes.js";
 import { T } from "./theme.js";
 import { BarRace, BeforeAfter, DataFlow, KineticText, LayerStack, LogoClash, ModelCard, PhonePost, TimelineScene } from "./variety.js";
 
 /** Frames each beat overlaps the next, for its transition. */
 const OVERLAP = 10;
-const BACKDROPS: BackdropKind[] = ["grid", "dots", "waves", "particles"];
+type SegBackdrop = BackdropKind | "dotfield" | "streamlines";
+const BACKDROPS: SegBackdrop[] = ["grid", "dotfield", "dots", "waves", "streamlines", "particles"];
+
+/** Segment background: the CSS textures, or a code-drawn noise field kept dim behind the beats. */
+const SegmentBackdrop: React.FC<{ kind: SegBackdrop; hue: number }> = ({ kind, hue }) =>
+  kind === "dotfield" ? <DotField opacity={0.55} speed={0.6} seed={hue} /> :
+  kind === "streamlines" ? <Streamlines opacity={0.45} speed={0.5} count={110} seed={hue} /> :
+  <Backdrop kind={kind} hue={hue} />;
 const HUES = [255, 200, 170, 280, 20, 230, 300, 45];
 const CUTS: Cut[] = ["fade", "whip", "zoom", "wipe", "push"];
 
@@ -102,6 +111,14 @@ const BeatView: React.FC<{ plan: SegmentPlan; tb: TimedBeat; props: EpisodeProps
     }
     case "concept":
       return <ConceptView b={b} props={props} />;
+    case "embedding": {
+      const e = b.embedding!;
+      return <EmbeddingCloud labels={e.labels.slice(0, 4)} queryLabel={`"${e.query}"`} queryAt={Math.min(75, Math.round(tb.durationInFrames * 0.35))} seed={plan.index + 3} />;
+    }
+    case "figure": {
+      const f = b.figure!;
+      return f.src ? <FigureScene src={f.src} label={f.label} caption={b.title} credit={f.credit ?? `${f.label} · arXiv:${f.paper}`} aspect={f.aspect} unmodified={f.unmodified} /> : null;
+    }
     default:
       return null;
   }
@@ -123,7 +140,7 @@ export const Episode: React.FC<EpisodeProps> = (props) => {
           <Sequence key={plan.index} from={plan.from} durationInFrames={segD} name={plan.heading}>
             {plan.type !== "intro" && (
               <Shot d={segD} cutIn="fade" cutOut="cut" overlap={OVERLAP}>
-                <Backdrop kind={BACKDROPS[plan.index % BACKDROPS.length]} hue={HUES[plan.index % HUES.length]} />
+                <SegmentBackdrop kind={BACKDROPS[plan.index % BACKDROPS.length]!} hue={HUES[plan.index % HUES.length]!} />
               </Shot>
             )}
             {plan.beats.map((tb, k) => {

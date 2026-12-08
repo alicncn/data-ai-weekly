@@ -3,7 +3,9 @@ import { parseArgs } from "node:util";
 import { ClaudeCli } from "../editorial/llm.js";
 import { EditorialResult } from "../editorial/schema.js";
 import { renderScript } from "../script/report.js";
-import { writeScript } from "../script/script.js";
+import { planArxivIds, writeScript } from "../script/script.js";
+import { createFetchHttp } from "../lib/http.js";
+import { figureSets } from "../visuals/arxiv.js";
 
 const { values } = parseArgs({
   options: {
@@ -21,7 +23,9 @@ const editorial = EditorialResult.parse(JSON.parse(await readFile(`${dir}/editor
 
 // The v2 script (narration plus visual beats) is a long answer: allow 30 min.
 const llm = new ClaudeCli({ model: values.model, timeoutMs: 30 * 60_000, log: (m) => console.log(m) });
-const script = await writeScript({ llm, editorial, wordsPerMinute: Number(values.wpm), log: (m) => console.log(m) });
+// Real paper figures the script may show (only papers whose licence allows reuse).
+const figures = await figureSets(createFetchHttp(), planArxivIds(editorial), { log: (m) => console.log(m) });
+const script = await writeScript({ llm, editorial, wordsPerMinute: Number(values.wpm), figures, log: (m) => console.log(m) });
 
 await writeFile(`${dir}/script.json`, JSON.stringify(script, null, 2));
 await writeFile(`${dir}/script.md`, renderScript(script));
