@@ -77,7 +77,18 @@ export async function normalizeLoudness(input: string, out: string): Promise<{ b
     "-af", `${pre},loudnorm=I=${t.integrated}:TP=${t.truePeak}:LRA=${t.range}:${measured}:linear=true`,
     "-ac", "1", "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "192k", out,
   ]);
-  return { before, after: await measureLoudness(out) };
+  let after = await measureLoudness(out);
+  // Linear mode cannot reach the target when that would push peaks over the
+  // limit (quiet voice with sharp peaks): then let loudnorm work dynamically.
+  if (Math.abs(after.integrated - t.integrated) > 0.5) {
+    await run("ffmpeg", [
+      "-y", "-v", "error", "-i", input,
+      "-af", `${pre},loudnorm=I=${t.integrated}:TP=${t.truePeak}:LRA=${t.range}:${measured}:linear=false`,
+      "-ac", "1", "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "192k", out,
+    ]);
+    after = await measureLoudness(out);
+  }
+  return { before, after };
 }
 
 /** Problems with a track's loudness against the YouTube target (empty when fine). */
