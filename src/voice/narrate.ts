@@ -1,7 +1,7 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { Script } from "../script/schema.js";
-import { concatAudio, makeSilence, probeDuration } from "./audio.js";
+import { concatAudio, makeSilence, normalizeLoudness, probeDuration, type Loudness } from "./audio.js";
 import { estimateWordTimes, toSrt, wordsToCues } from "./srt.js";
 import type { TimedWord, TtsEngine } from "./types.js";
 
@@ -11,6 +11,8 @@ export interface NarrationTiming {
   file: string;
   duration: number;
   gapSeconds: number;
+  /** Loudness of narration.mp3 after normalizing (LUFS / dBTP). */
+  loudness?: { integrated: number; truePeak: number; before: number };
   segments: { index: number; heading: string; type: string; storyIds?: string[]; start: number; end: number; timestamps: "engine" | "estimated" }[];
 }
 
@@ -26,6 +28,8 @@ export interface NarrateOptions {
     probeDuration: typeof probeDuration;
     makeSilence: typeof makeSilence;
     concatAudio: typeof concatAudio;
+    /** Optional in tests; when missing the joined file is used as it is. */
+    normalizeLoudness?: typeof normalizeLoudness;
   };
 }
 
@@ -36,7 +40,7 @@ export interface NarrateOptions {
  */
 export async function narrate(opts: NarrateOptions): Promise<NarrationTiming> {
   const log = opts.log ?? (() => {});
-  const audio = opts.audio ?? { probeDuration, makeSilence, concatAudio };
+  const audio = opts.audio ?? { probeDuration, makeSilence, concatAudio, normalizeLoudness };
   const gap = opts.gapSeconds ?? 0.6;
   const dir = resolve(opts.outDir);
   await mkdir(dir, { recursive: true });
@@ -78,12 +82,30 @@ export async function narrate(opts: NarrateOptions): Promise<NarrationTiming> {
   }
 
   const out = `${dir}/narration.mp3`;
-  await audio.concatAudio(clips, out, `${dir}/concat.txt`);
+  let level: { before: Loudness; after: Loudness } | undefined;
+  if (audio.normalizeLoudness) {
+    // Join first, then bring the whole voice track to YouTube's -14 LUFS.
+    const joined = `${dir}/narration-joined.mp3`;
+    await audio.concatAudio(clips, joined, `${dir}/concat.txt`);
+    level = await audio.normalizeLoudness(joined, out);
+    await rm(joined, { force: true });
+    log(`Loudness: ${level.before.integrated} → ${level.after.integrated} LUFS, peak ${level.after.truePeak} dBTP`);
+  } else {
+    await audio.concatAudio(clips, out, `${dir}/concat.txt`);
+  }
   const duration = await audio.probeDuration(out);
   await writeFile(`${dir}/narration.srt`, toSrt(wordsToCues(allWords)));
   // Word times in the final audio, used to start each visual beat on its cue.
   await writeFile(`${dir}/words.json`, JSON.stringify(segmentWords));
-  const timing: NarrationTiming = { week: opts.script.week, engine: opts.tts.name, file: "narration.mp3", duration: round(duration), gapSeconds: gap, segments };
+  const timing: NarrationTiming = {
+    week: opts.script.week,
+    engine: opts.tts.name,
+    file: "narration.mp3",
+    duration: round(duration),
+    gapSeconds: gap,
+    ...(level ? { loudness: { integrated: level.after.integrated, truePeak: level.after.truePeak, before: level.before.integrated } } : {}),
+    segments,
+  };
   await writeFile(`${dir}/timing.json`, JSON.stringify(timing, null, 2));
   return timing;
 }

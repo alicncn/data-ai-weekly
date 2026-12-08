@@ -15,7 +15,9 @@
     "editorial": "tsx src/cli/editorial.ts",
     "script": "tsx src/cli/script.ts",
     "narrate": "tsx src/cli/narrate.ts",
-    "render": "tsx src/cli/render.ts"
+    "render": "tsx src/cli/render.ts",
+    "qc": "tsx src/cli/qc.ts",
+    "subtitles": "tsx src/cli/subtitles.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",

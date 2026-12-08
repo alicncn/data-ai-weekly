@@ -21,3 +21,70 @@ export async function concatAudio(paths: string[], out: string, listPath: string
   await writeFile(listPath, paths.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join("\n"));
   await run("ffmpeg", ["-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", listPath, "-ac", "1", "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "192k", out]);
 }
+
+/** YouTube's playback target: -14 LUFS integrated, -1 dBTP true peak. */
+export const LOUDNESS_TARGET = { integrated: -14, truePeak: -1, range: 11 } as const;
+
+export interface Loudness {
+  /** Integrated loudness, LUFS. */
+  integrated: number;
+  /** True peak, dBTP. */
+  truePeak: number;
+  /** Loudness range, LU. */
+  range: number;
+  threshold: number;
+}
+
+const ffmpegStderr = async (args: string[]): Promise<string> => {
+  const { stderr } = await run("ffmpeg", ["-hide_banner", "-nostats", ...args], { maxBuffer: 1 << 26 });
+  return stderr;
+};
+
+/** Read the JSON block ffmpeg's loudnorm filter prints. */
+export function parseLoudnormJson(stderr: string): Loudness {
+  const m = stderr.match(/\{[^{}]*"input_i"[^{}]*\}/);
+  if (!m) throw new Error("ffmpeg loudnorm printed no measurement");
+  const j = JSON.parse(m[0]) as Record<string, string>;
+  const num = (k: string) => {
+    const v = Number(j[k]);
+    return Number.isFinite(v) ? v : -99;
+  };
+  return { integrated: num("input_i"), truePeak: num("input_tp"), range: num("input_lra"), threshold: num("input_thresh") };
+}
+
+/** Measure the loudness of the audio in a file (audio or video). */
+export async function measureLoudness(path: string): Promise<Loudness> {
+  const t = LOUDNESS_TARGET;
+  return parseLoudnormJson(await ffmpegStderr(["-i", path, "-vn", "-af", `loudnorm=I=${t.integrated}:TP=${t.truePeak}:LRA=${t.range}:print_format=json`, "-f", "null", "-"]));
+}
+
+/**
+ * Bring a voice track to the YouTube target in two passes: measure, then
+ * apply loudnorm with the measured values (linear when possible, so the voice
+ * keeps its dynamics), with peaks held under the limit. A gentle high-pass
+ * removes rumble first. Timing does not change.
+ * Adapted from Odysseus mix.mjs (MIT, see CREDITS.md).
+ */
+export async function normalizeLoudness(input: string, out: string): Promise<{ before: Loudness; after: Loudness }> {
+  const t = LOUDNESS_TARGET;
+  const pre = "highpass=f=70";
+  const before = parseLoudnormJson(
+    await ffmpegStderr(["-i", input, "-vn", "-af", `${pre},loudnorm=I=${t.integrated}:TP=${t.truePeak}:LRA=${t.range}:print_format=json`, "-f", "null", "-"]),
+  );
+  const measured = `measured_I=${before.integrated}:measured_TP=${before.truePeak}:measured_LRA=${before.range}:measured_thresh=${before.threshold}`;
+  await run("ffmpeg", [
+    "-y", "-v", "error", "-i", input,
+    "-af", `${pre},loudnorm=I=${t.integrated}:TP=${t.truePeak}:LRA=${t.range}:${measured}:linear=true`,
+    "-ac", "1", "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "192k", out,
+  ]);
+  return { before, after: await measureLoudness(out) };
+}
+
+/** Problems with a track's loudness against the YouTube target (empty when fine). */
+export function loudnessProblems(l: Loudness, tolerance = 1): string[] {
+  const t = LOUDNESS_TARGET;
+  const out: string[] = [];
+  if (Math.abs(l.integrated - t.integrated) > tolerance) out.push(`loudness is ${l.integrated} LUFS; the target is ${t.integrated} ± ${tolerance}`);
+  if (l.truePeak > t.truePeak + 0.5) out.push(`true peak is ${l.truePeak} dBTP; keep it at or under ${t.truePeak}`);
+  return out;
+}

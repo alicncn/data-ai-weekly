@@ -119,6 +119,18 @@ pauses into `audio/narration.mp3`, with `narration.srt` (≤2 lines of 42
 characters, ≤6 s per cue) and `timing.json` (each segment's start and end,
 used for the video and YouTube chapters).
 
+The joined narration is brought to YouTube's loudness target (**-14 LUFS
+integrated, -1 dBTP true peak**) in two `loudnorm` passes, after a gentle
+70 Hz high-pass; the result is logged and stored in `timing.json`.
+
+**Turkish subtitles.** `npm run subtitles` translates `narration.srt` into
+`narration.tr.srt` with Claude (one call, plus one short call only for cues
+that read too fast; `CLAUDE_SUBTITLE_MODEL`, default `sonnet`). Cues and
+times stay the same as the English master; each cue gets a character budget
+from its duration (20 characters a second), names stay in English with
+Turkish suffixes. The `Narrate` workflow runs it after the voice; a failure
+there is only a warning, so a Fish Audio run is never lost.
+
 Setup: create an API key at fish.audio and save it as the repository secret
 `FISH_API_KEY`. The voice is looked up by title (`data-ai-weekly` by
 default). GitHub Actions: `Narrate` takes the run ID of a `Write script` run.
@@ -141,6 +153,24 @@ takes the run ID of a `Narrate` run and needs no secrets.
 
 Remotion is free for individuals and companies with up to three people;
 larger companies need a [company license](https://www.remotion.pro/license).
+
+## Quality check
+
+`npm run qc` checks a rendered episode before it goes to YouTube and writes
+`video/qc.md`:
+
+- **Loudness** of the final audio against -14 LUFS / -1 dBTP.
+- **Photosensitive flashing** (WCAG 2.3.1): more than three flashes, or more
+  than three saturated-red flashes, in any second over a quarter of the frame
+  or of any half-size window fails the run.
+- **Subtitles**, English and Turkish: at most 2 lines of 42 characters,
+  20 characters a second, 0.7–7 s on screen, no overlaps; the Turkish file
+  must keep the master's cues and times.
+- **Contact sheets** (`video/sheet-NN.jpg`): one frame every 5 seconds, for a
+  look by eye before publishing.
+
+The `Render video` workflow runs it after the render and uploads the report
+and sheets with the video.
 
 ## Development
 

@@ -75,3 +75,24 @@ const stamp = (s: number) => {
 export function toSrt(cues: Cue[]): string {
   return cues.map((c, i) => `${i + 1}\n${stamp(c.start)} --> ${stamp(c.end)}\n${c.text}\n`).join("\n");
 }
+
+const toSeconds = (t: string) => {
+  const m = t.trim().match(/^(\d+):(\d{2}):(\d{2})[,.](\d{1,3})$/);
+  if (!m) throw new Error(`bad SRT time "${t}"`);
+  return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) + Number(m[4]!.padEnd(3, "0")) / 1000;
+};
+
+/** Parse an SRT file into cues (text keeps its line breaks). */
+export function parseSrt(srt: string): Cue[] {
+  return srt
+    .replace(/\r/g, "")
+    .split(/\n{2,}/)
+    .map((block) => block.trim().split("\n"))
+    .filter((lines) => lines.length >= 2)
+    .map((lines) => {
+      const i = lines.findIndex((l) => l.includes("-->"));
+      if (i < 0) throw new Error(`SRT block without a time line: ${lines.join(" / ")}`);
+      const [a, b] = lines[i]!.split("-->");
+      return { start: toSeconds(a!), end: toSeconds(b!), text: lines.slice(i + 1).join("\n") };
+    });
+}

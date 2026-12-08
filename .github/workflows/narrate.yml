@@ -1,7 +1,8 @@
 name: Narrate
 
 # Phase 3: voice an existing script with your cloned Fish Audio voice and
-# make subtitles. Needs the repository secret FISH_API_KEY.
+# make subtitles (English, plus Turkish translated by Claude). Needs the
+# repository secrets FISH_API_KEY and CLAUDE_CODE_OAUTH_TOKEN (Turkish only).
 on:
   workflow_dispatch:
     inputs:
@@ -31,6 +32,7 @@ jobs:
     timeout-minutes: 30
     env:
       FISH_API_KEY: ${{ secrets.FISH_API_KEY }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -51,12 +53,24 @@ jobs:
         run: npm run -s narrate -- --voice "${{ inputs.voice }}" --model "${{ inputs.model }}" --speed "${{ inputs.speed }}" ${SEGMENTS:+--segments "$SEGMENTS"}
         env:
           SEGMENTS: ${{ inputs.segments }}
+      # Turkish subtitles must never cost a narration run: any failure here is a warning.
+      - name: Turkish subtitles (Claude)
+        continue-on-error: true
+        run: |
+          token="$(printf '%s' "$CLAUDE_CODE_OAUTH_TOKEN" | tr -d '[:space:]')"
+          if [ -z "$token" ]; then echo "::warning::CLAUDE_CODE_OAUTH_TOKEN is not set; no Turkish subtitles"; exit 0; fi
+          echo "::add-mask::$token"
+          export CLAUDE_CODE_OAUTH_TOKEN="$token"
+          npm install -g @anthropic-ai/claude-code
+          week="$(ls data/weeks | sort | tail -1)"
+          npm run -s subtitles -- --week "$week"
       - uses: actions/upload-artifact@v4
         with:
           name: narration-${{ github.run_number }}
           path: |
             data/weeks/*/audio/narration.mp3
             data/weeks/*/audio/narration.srt
+            data/weeks/*/audio/narration.tr.srt
             data/weeks/*/audio/timing.json
             data/weeks/*/audio/words.json
             data/weeks/*/editorial.json

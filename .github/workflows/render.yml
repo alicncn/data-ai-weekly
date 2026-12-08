@@ -43,6 +43,19 @@ jobs:
           command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           pip install -q pillow
           for f in data/weeks/*/video/*.mp4; do python3 scripts/check_frames.py "$f" | tee -a "$GITHUB_STEP_SUMMARY" || echo "::warning::Flash frames found in $f"; done
+      # Loudness, photosensitive flashing, subtitle reading speed, contact sheets.
+      # A failure here (flashing, or loudness far off) marks the run red, but the video is still uploaded.
+      - name: Quality check
+        id: qc
+        continue-on-error: true
+        run: |
+          week="$(ls data/weeks | sort | tail -1)"
+          status=0
+          npm run -s qc -- --week "${WEEK:-$week}" || status=$?
+          cat data/weeks/*/video/qc.md >> "$GITHUB_STEP_SUMMARY" || true
+          exit $status
+        env:
+          WEEK: ${{ inputs.week }}
       - uses: actions/upload-artifact@v4
         with:
           name: video-${{ github.run_number }}
@@ -51,5 +64,13 @@ jobs:
             data/weeks/*/video/chapters.txt
             data/weeks/*/video/logos-missing.txt
             data/weeks/*/audio/narration.srt
+            data/weeks/*/audio/narration.tr.srt
+            data/weeks/*/video/qc.md
+            data/weeks/*/video/sheet-*.jpg
             data/weeks/*/script.json
             data/weeks/*/script.md
+      - name: Fail if the quality check failed
+        if: steps.qc.outcome == 'failure'
+        run: |
+          echo "::error::Quality check failed; see qc.md in the video artifact"
+          exit 1
