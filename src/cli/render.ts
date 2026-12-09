@@ -1,4 +1,10 @@
+import { readdirSync } from "node:fs";
 import { mkdir, readdir, writeFile } from "node:fs/promises";
+import { sfxEvents } from "../audio/events.js";
+import { loadAudioConfig, mixEpisode, musicFile, replaceAudio } from "../audio/mix.js";
+import { makeSfx } from "../audio/sfx.js";
+import { LEAD_IN } from "../video/model.js";
+import { totalFramesFor } from "../video/timeline.js";
 import { parseArgs } from "node:util";
 import { formatClock, FPS } from "../video/model.js";
 import { chapterList } from "../publish/package.js";
@@ -71,6 +77,16 @@ if (values.stills) {
       chunks, chunkDir: `${outDir}/chunks`, reuseDirs: values.reuse ? [`${values.reuse}/video/chunks`] : [],
     });
     console.log(`Segments: ${r.rendered} rendered, ${r.reused} reused`);
+    // Sound: voice, music bed and effects, mixed and laid under the picture.
+    const cfg = loadAudioConfig();
+    const music = musicFile(cfg, (d) => readdirSync(d));
+    const events = sfxEvents(ep.props);
+    const mix = await mixEpisode({
+      voice: ep.audioPath, leadIn: LEAD_IN, totalSeconds: totalFramesFor(ep.props.timing) / FPS, music,
+      sfx: { files: await makeSfx(`${outDir}/sfx`), events }, cfg, workDir: outDir, out: `${outDir}/mix.mp3`,
+    });
+    await replaceAudio(outFile, `${outDir}/mix.mp3`);
+    console.log(`Sound: ${mix.effects} effects, ${music ? `music ${music}` : "no music"}; ${mix.loudness.integrated} LUFS, peak ${mix.loudness.truePeak} dBTP`);
   }
   console.log(`Wrote ${outDir}/${week}.mp4`);
 }

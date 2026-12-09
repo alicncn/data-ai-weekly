@@ -30,14 +30,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v7
         with:
           run-id: ${{ inputs.run_id }}
           github-token: ${{ github.token }}
           pattern: narration-*
           merge-multiple: true
           path: data/weeks
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v7
         if: inputs.reuse_run_id != ''
         continue-on-error: true
         with:
