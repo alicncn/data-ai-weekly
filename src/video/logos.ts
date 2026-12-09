@@ -57,9 +57,22 @@ export class LogoRegistry {
     return new LogoRegistry(EntitiesFile.parse(parse(readFileSync(file, "utf8"))).entities, root);
   }
 
+  /**
+   * Entity for a name, also when the script adds a version or a note:
+   * "Athena v3" and "S3 Tables (Iceberg)" find Amazon Athena and Amazon S3 Tables.
+   */
+  private find(name: string): Entity | undefined {
+    const tries = [name, name.replace(/\s*\([^)]*\)\s*/g, " ").trim(), name.replace(/\s+v?\d+(\.\d+)*\s*$/i, "").trim()];
+    for (const t of tries) {
+      const e = this.byName.get(norm(t));
+      if (e) return e;
+    }
+    return undefined;
+  }
+
   /** Logo for a name as written in a script; never throws. */
   resolve(name: string, depth = 0): Logo {
-    const entity = this.byName.get(norm(name));
+    const entity = this.find(name);
     if (entity && depth < 3) {
       const [scheme, ref = ""] = entity.logo.split(/:(.*)/s);
       if (scheme === "same-as") {

@@ -23,7 +23,7 @@ export function wordsToCues(words: TimedWord[]): Cue[] {
   };
   for (const w of words) {
     const text = [...cur.map((x) => x.text), w.text].join(" ");
-    if (cur.length && (text.length > MAX_LINE * 2 || w.end - cur[0]!.start > MAX_CUE_SECONDS)) flush();
+    if (cur.length && (!fitsTwoLines(text) || w.end - cur[0]!.start > MAX_CUE_SECONDS)) flush();
     cur.push(w);
     const len = cur.map((x) => x.text).join(" ").length;
     if (/[.?!]["')\]]?$/.test(w.text) && len > 20) flush();
@@ -32,13 +32,24 @@ export function wordsToCues(words: TimedWord[]): Cue[] {
   return cues.map((c) => ({ ...c, text: wrap(c.text) }));
 }
 
-/** Split a cue into two balanced lines when it is longer than one line. */
+/** Word breaks that give two lines of at most MAX_LINE characters each. */
+const splits = (words: string[]) =>
+  words.slice(1).map((_, k) => k + 1).filter((i) => words.slice(0, i).join(" ").length <= MAX_LINE && words.slice(i).join(" ").length <= MAX_LINE);
+
+/** True when the text fits on one line, or on two lines of MAX_LINE at a word break. */
+export function fitsTwoLines(text: string): boolean {
+  return text.length <= MAX_LINE || splits(text.split(" ")).length > 0;
+}
+
+/** Split a cue into two balanced lines (each within MAX_LINE when possible) when it is longer than one line. */
 export function wrap(text: string): string {
   if (text.length <= MAX_LINE) return text;
   const words = text.split(" ");
+  const ok = splits(words);
   let best = 1;
   let bestDiff = Infinity;
   for (let i = 1; i < words.length; i++) {
+    if (ok.length && !ok.includes(i)) continue;
     const a = words.slice(0, i).join(" ").length;
     const b = words.slice(i).join(" ").length;
     if (Math.abs(a - b) < bestDiff) {

@@ -78,6 +78,14 @@ describe("subtitles", () => {
     expect(wrap("short")).toBe("short");
   });
 
+  it("keeps every subtitle line within 42 characters", () => {
+    const text = "Alibaba's Qwen 4 family now runs comfortably on a single consumer laptop GPU, and the smallest variants even fit on phones with quantization applied to every layer of the model weights today".split(" ");
+    for (let shift = 0; shift < 8; shift++) {
+      const words = text.slice(shift).map((t, k) => ({ text: t, start: k * 0.3, end: k * 0.3 + 0.25 }));
+      for (const c of wordsToCues(words)) for (const line of c.text.split("\n")) expect(line.length).toBeLessThanOrEqual(42);
+    }
+  });
+
   it("estimates word times across the clip", () => {
     const w = estimateWordTimes("a bb ccc", 9);
     expect(w[0]!.start).toBe(0);

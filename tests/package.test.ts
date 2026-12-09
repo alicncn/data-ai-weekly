@@ -39,7 +39,7 @@ describe("YouTube package", () => {
     expect(checkThumbText({ lines: [{ text: "Redshift" }, { text: "goes serverless", accent: true }], entities: [] })).toEqual([]);
     expect(checkThumbText({ lines: [{ text: "one two three four" }, { text: "five six seven" }], entities: [] }).join(" | ")).toMatch(/7 words.*accent/);
     const t = thumbText(script);
-    expect(t.lines.map((l) => l.text).join(" ")).toBe("Redshift goes serverless, Qwen3 gets small");
+    expect(t.lines.map((l) => l.text).join(" ")).toBe("Redshift goes serverless");
     expect(t.lines.filter((l) => l.accent)).toHaveLength(1);
     expect(t.entities).toEqual(["Amazon Redshift", "Apache Iceberg"]);
     const own = thumbText({ ...script, packaging: { titles: [], thumbnail: { lines: [{ text: "Redshift" }, { text: "serverless" }], entities: ["AWS", "Iceberg", "x"] } } });

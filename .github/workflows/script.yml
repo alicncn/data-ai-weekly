@@ -23,13 +23,13 @@ jobs:
     env:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v6
         with:
           run-id: ${{ inputs.run_id }}
           github-token: ${{ github.token }}
@@ -46,7 +46,7 @@ jobs:
         run: npm run -s script -- --wpm ${{ inputs.wpm }}
       - name: Print script
         run: cat data/weeks/*/script.md | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: script-${{ github.run_number }}
           path: data/weeks/

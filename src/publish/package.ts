@@ -61,10 +61,16 @@ export function thumbText(script: Script): ThumbText {
     if (!lines.some((l) => l.accent)) lines[lines.length - 1] = { ...lines.at(-1)!, accent: true };
     return { lines, entities: t.entities.slice(0, 2) };
   }
-  // Fallback: the title's first words in two lines, the second one accented.
-  const words = script.title.replace(/[:|–—-].*$/, "").split(/\s+/).filter(Boolean).slice(0, 6);
-  const half = Math.ceil(words.length / 2);
-  const lines = [{ text: words.slice(0, half).join(" ") }, { text: words.slice(half).join(" "), accent: true }].filter((l) => l.text);
+  // Fallback: the title's first clause, filled into short lines; the last one accented.
+  const words = script.title.replace(/[:|–—,;].*$/, "").split(/\s+/).filter(Boolean).slice(0, PACKAGE_RULES.thumbWordsMax);
+  const texts: string[] = [];
+  for (const w of words) {
+    const cur = texts.at(-1);
+    if (cur !== undefined && `${cur} ${w}`.length <= PACKAGE_RULES.thumbLineChars) texts[texts.length - 1] = `${cur} ${w}`;
+    else if (texts.length < PACKAGE_RULES.thumbLinesMax && w.length <= PACKAGE_RULES.thumbLineChars) texts.push(w);
+    else break;
+  }
+  const lines = texts.map((text, i) => (i === texts.length - 1 ? { text, accent: true } : { text }));
   const story = script.segments.find((s) => s.type === "story");
   const entities = [...new Set((story?.beats ?? []).flatMap((b) => [b.entity, b.left, b.right, ...(b.nodes ?? []).map((n) => n.entity)]).filter((x): x is string => !!x))].slice(0, 2);
   return { lines, entities };

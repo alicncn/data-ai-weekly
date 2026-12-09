@@ -57,6 +57,8 @@ export function loadEpisode(dir: string, dateRange?: string): LoadedEpisode {
   // Logos for every entity a beat names and every publisher shown.
   const reg = LogoRegistry.load();
   const names = new Set<string>();
+  // Plain labels (flow nodes without an entity): drawn with a monogram, never reported as a missing logo.
+  const labels = new Set<string>();
   const icons: Record<string, string> = {};
   for (const seg of script.segments) for (const b of seg.beats) {
     for (const n of b.nodes ?? []) {
@@ -68,7 +70,7 @@ export function loadEpisode(dir: string, dateRange?: string): LoadedEpisode {
     for (const n of [b.entity, b.left, b.right, ...(b.bars ?? []).map((x) => x.entity), ...(b.events ?? []).map((x) => x.entity), ...(b.layers ?? []).map((x) => x.entity),
       c?.a?.entity, c?.b?.entity, c?.from, c?.to, c?.service, c?.oldEngine, c?.newEngine]) if (n) names.add(n);
     // Flow nodes are drawn by entity, or by label when they have none.
-    if (b.kind === "flow") for (const n of b.nodes ?? []) names.add(n.entity ?? n.label);
+    if (b.kind === "flow") for (const n of b.nodes ?? []) { names.add(n.entity ?? n.label); if (!n.entity) labels.add(n.label); }
     if (b.sourceUrl && sources[b.sourceUrl]) names.add(sources[b.sourceUrl]!.sourceName);
   }
   // Publishers on the front-page clippings.
@@ -81,7 +83,7 @@ export function loadEpisode(dir: string, dateRange?: string): LoadedEpisode {
   for (const n of names) {
     const l = reg.resolve(n);
     logos[n] = l.kind === "path" ? { kind: "path", path: l.path, viewBox: l.viewBox, title: l.title } : l.kind === "svg" ? { kind: "svg", svg: l.svg, title: l.title, ...(l.color ? { color: true } : {}) } : { kind: "monogram", text: l.text, title: l.title };
-    if (l.kind === "monogram") missingLogos.push(n);
+    if (l.kind === "monogram" && !labels.has(n)) missingLogos.push(n);
   }
 
   const audioPath = existsSync(`${dir}/audio/narration.mp3`) ? `${dir}/audio/narration.mp3` : undefined;

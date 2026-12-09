@@ -1,5 +1,5 @@
 import React from "react";
-import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import type { FrontItem, LogoData } from "../timeline.js";
 import { Highlighted } from "./primitives.js";
 import { clip } from "./text.js";
@@ -116,7 +116,7 @@ const Clipping: React.FC<{
         <Grain opacity={0.28} />
         {isColumn ? <ColumnBody rows={column!} markSeg={on ? markSeg : undefined} markAt={markAt} /> : <ClipBody item={item} logos={logos} size={item.size} markAt={on ? markAt : 1e9} />}
         {/* Dimming as a paper-coloured veil, not a filter. */}
-        <div style={{ position: "absolute", inset: 0, background: "#2a2620", opacity: dim * 0.42, pointerEvents: "none" }} />
+        <div style={{ position: "absolute", inset: 0, background: "#2a2620", opacity: dim * 0.2, pointerEvents: "none" }} />
       </div>
       {/* A piece of tape on some clippings. */}
       {!isColumn && rnd(p.seed + 3) > 0.45 && (
@@ -184,11 +184,14 @@ const ColumnBody: React.FC<{ rows: Placed[]; markSeg?: number; markAt: number }>
   );
 };
 
+/** Frames at the end of the page spent fading to dark. */
+const FADE_OUT = 30;
+
 interface Cam { cx: number; cy: number; z: number }
 
 function camFor(p: Placed): Cam {
   const box = p.row ? { x: p.slot.x, y: p.slot.y + p.row.y - 40, w: p.slot.w, h: p.row.h + 80 } : p.slot;
-  const z = Math.max(1.15, Math.min(2.1, Math.min((CANVAS.w * 0.62) / box.w, (CANVAS.h * 0.66) / box.h)));
+  const z = Math.max(1.15, Math.min(1.7, Math.min((CANVAS.w * 0.62) / box.w, (CANVAS.h * 0.66) / box.h)));
   return { cx: box.x + box.w / 2, cy: box.y + box.h / 2, z };
 }
 
@@ -208,20 +211,22 @@ export const FrontPage: React.FC<FrontPageProps> = ({ items, highlights, week, d
   const { placed } = placeClippings(items);
   const lead = placed.find((p) => p.item.size === "lead") ?? placed[0];
 
-  // Camera keyframes: close on the lead, pull back, then each highlight, then dive into the lead.
+  // Camera keyframes: close on the lead, pull back, then each highlight.
+  // Moves are slow on purpose: a fast camera over high-contrast paper reads
+  // as flashing (WCAG 2.3.1). The page ends by fading to dark, not by diving in.
   const keys: { at: number; cam: Cam; dur: number }[] = [{ at: 0, cam: lead ? { ...camFor(lead), z: 2.3 } : OVERVIEW, dur: 1 }];
   keys.push({ at: 8, cam: OVERVIEW, dur: 42 });
   for (const h of highlights) {
     const p = placed.find((x) => x.item.segment === h.segment);
-    if (p) keys.push({ at: h.from, cam: camFor(p), dur: 26 });
+    if (p) keys.push({ at: h.from, cam: camFor(p), dur: 48 });
   }
-  const diveAt = durationInFrames - 22;
-  if (lead && diveAt > (keys.at(-1)?.at ?? 0) + 10) keys.push({ at: diveAt, cam: { ...camFor(lead), z: 3.2 }, dur: 22 });
+  const diveAt = durationInFrames - FADE_OUT;
   let cam = keys[0]!.cam;
   for (let k = 1; k < keys.length; k++) {
     const key = keys[k]!;
     if (frame < key.at) break;
-    const t = spring({ frame: frame - key.at, fps, config: { damping: 200 }, durationInFrames: key.dur });
+    // Even ease (not a spring): the camera never moves fast at any point.
+    const t = key.dur <= 1 ? 1 : interpolate(frame - key.at, [0, key.dur], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.inOut(Easing.sin) });
     cam = { cx: cam.cx + (key.cam.cx - cam.cx) * t, cy: cam.cy + (key.cam.cy - cam.cy) * t, z: cam.z + (key.cam.z - cam.z) * t };
   }
 
@@ -232,6 +237,7 @@ export const FrontPage: React.FC<FrontPageProps> = ({ items, highlights, week, d
   const segsOf = (p: Placed) => (p.row ? placed.filter((x) => x.row).map((x) => x.item.segment) : [p.item.segment]);
   const litOf = (p: Placed) => Math.min(1, spans.filter((h) => segsOf(p).includes(h.segment)).reduce((a, h) => a + ramp(h.from) * (1 - ramp(h.to)), 0));
   const anyLit = spans.length ? ramp(spans[0]!.from) * (1 - ramp(diveAt)) : 0;
+  const fadeOut = interpolate(frame, [diveAt, durationInFrames], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const rule = interpolate(frame, [14, 44], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
 
   const shown = new Set<number>();
@@ -266,6 +272,8 @@ export const FrontPage: React.FC<FrontPageProps> = ({ items, highlights, week, d
           );
         })}
       </div>
+      {/* One slow fade to the dark of the next scene. */}
+      <AbsoluteFill style={{ background: "#0c0b0a", opacity: fadeOut, pointerEvents: "none" }} />
     </AbsoluteFill>
   );
 };
