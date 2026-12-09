@@ -5,7 +5,7 @@ import { capEmphasis } from "../script/variety.js";
 import type { NarrationTiming } from "../voice/narrate.js";
 import { estimateWordTimes } from "../voice/srt.js";
 import { LogoRegistry, lucideIcon } from "./logos.js";
-import type { EpisodeProps, LogoData, SegWord, SourceInfo } from "./timeline.js";
+import { openOnFrontPage, type EpisodeProps, type LogoData, type SegWord, type SourceInfo } from "./timeline.js";
 
 export interface LoadedEpisode { props: EpisodeProps; audioPath?: string; missingLogos: string[]; estimated: boolean }
 
@@ -28,7 +28,7 @@ export function loadEpisode(dir: string, dateRange?: string): LoadedEpisode {
   const parsed = Script.parse(JSON.parse(readFileSync(`${dir}/script.json`, "utf8")));
   // Terminal beats are off: their code can't be checked against the sources.
   // Older scripts get the same emphasis limits as new ones.
-  const script = { ...parsed, segments: capEmphasis(parsed.segments.map((s) => ({ ...s, beats: s.beats.filter((b) => b.kind !== "terminal") }))).segments };
+  const loaded = { ...parsed, segments: capEmphasis(parsed.segments.map((s) => ({ ...s, beats: s.beats.filter((b) => b.kind !== "terminal") }))).segments };
   const editorial = existsSync(`${dir}/editorial.json`) ? EditorialResult.parse(JSON.parse(readFileSync(`${dir}/editorial.json`, "utf8"))) : undefined;
 
   let timing: NarrationTiming, words: SegWord[], estimated = false;
@@ -36,14 +36,19 @@ export function loadEpisode(dir: string, dateRange?: string): LoadedEpisode {
     timing = JSON.parse(readFileSync(`${dir}/audio/timing.json`, "utf8")) as NarrationTiming;
     words = existsSync(`${dir}/audio/words.json`)
       ? (JSON.parse(readFileSync(`${dir}/audio/words.json`, "utf8")) as SegWord[])
-      : script.segments.flatMap((seg, i) => {
+      : loaded.segments.flatMap((seg, i) => {
           const t = timing.segments[i]!;
           return estimateWordTimes(seg.narration, t.end - t.start).map((w) => ({ segment: i, text: w.text, start: w.start + t.start, end: w.end + t.start }));
         });
   } else {
-    ({ timing, words } = estimatedTiming(script, script.wordsPerMinute));
+    ({ timing, words } = estimatedTiming(loaded, loaded.wordsPerMinute));
     estimated = true;
   }
+
+  // Every episode opens on the front page: a cold open is folded into the intro.
+  const opened = openOnFrontPage({ script: loaded, timing, words });
+  ({ timing, words } = opened);
+  const script = opened.script;
 
   const sources: Record<string, SourceInfo> = {};
   const addSource = (url: string, title: string, sourceName: string, publishedAt?: string, summary?: string) => {
@@ -57,6 +62,8 @@ export function loadEpisode(dir: string, dateRange?: string): LoadedEpisode {
   // Logos for every entity a beat names and every publisher shown.
   const reg = LogoRegistry.load();
   const names = new Set<string>();
+  // Plain labels (flow nodes without an entity): drawn with a monogram, never reported as a missing logo.
+  const labels = new Set<string>();
   const icons: Record<string, string> = {};
   for (const seg of script.segments) for (const b of seg.beats) {
     for (const n of b.nodes ?? []) {
@@ -68,7 +75,7 @@ export function loadEpisode(dir: string, dateRange?: string): LoadedEpisode {
     for (const n of [b.entity, b.left, b.right, ...(b.bars ?? []).map((x) => x.entity), ...(b.events ?? []).map((x) => x.entity), ...(b.layers ?? []).map((x) => x.entity),
       c?.a?.entity, c?.b?.entity, c?.from, c?.to, c?.service, c?.oldEngine, c?.newEngine]) if (n) names.add(n);
     // Flow nodes are drawn by entity, or by label when they have none.
-    if (b.kind === "flow") for (const n of b.nodes ?? []) names.add(n.entity ?? n.label);
+    if (b.kind === "flow") for (const n of b.nodes ?? []) { names.add(n.entity ?? n.label); if (!n.entity) labels.add(n.label); }
     if (b.sourceUrl && sources[b.sourceUrl]) names.add(sources[b.sourceUrl]!.sourceName);
   }
   // Publishers on the front-page clippings.
@@ -81,7 +88,7 @@ export function loadEpisode(dir: string, dateRange?: string): LoadedEpisode {
   for (const n of names) {
     const l = reg.resolve(n);
     logos[n] = l.kind === "path" ? { kind: "path", path: l.path, viewBox: l.viewBox, title: l.title } : l.kind === "svg" ? { kind: "svg", svg: l.svg, title: l.title, ...(l.color ? { color: true } : {}) } : { kind: "monogram", text: l.text, title: l.title };
-    if (l.kind === "monogram") missingLogos.push(n);
+    if (l.kind === "monogram" && !labels.has(n)) missingLogos.push(n);
   }
 
   const audioPath = existsSync(`${dir}/audio/narration.mp3`) ? `${dir}/audio/narration.mp3` : undefined;

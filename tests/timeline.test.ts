@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Script } from "../src/script/schema.js";
 import { readFileSync, readdirSync } from "node:fs";
-import { findCue, frontPageItems, graphState, introHighlights, layoutGraph, normWord, planEpisode, slideCounters } from "../src/video/timeline.js";
+import { openOnFrontPage, findCue, frontPageItems, graphState, introHighlights, layoutGraph, normWord, planEpisode, slideCounters } from "../src/video/timeline.js";
 import { placeClippings } from "../src/video/v2/FrontPage.js";
 import { FPS, LEAD_IN } from "../src/video/model.js";
 
@@ -111,5 +111,21 @@ describe("timeline", () => {
     const s = graphState(script.segments[1]!, 2);
     expect(s.nodes.map((n) => n.id)).toEqual(["a", "d"]);
     expect(s.focus).toBe("d");
+  });
+
+  it("folds a cold open into the front-page intro", () => {
+    const cold = { ...seg("cold-open", "Same eval, different answers."), heading: "Hook" };
+    const sc = { ...script, segments: [cold, ...script.segments] } as Script;
+    const tm = { ...timing, segments: [{ index: 1, heading: "", type: "cold-open", start: 0, end: 1.5, timestamps: "engine" as const }, ...timing.segments.map((t) => ({ ...t, index: t.index + 1, start: t.start + 2, end: t.end + 2 }))] };
+    const ws = [{ segment: 0, text: "Same", start: 0, end: 0.3 }, ...words.map((w) => ({ ...w, segment: w.segment + 1, start: w.start + 2, end: w.end + 2 }))];
+    const o = openOnFrontPage({ script: sc, timing: tm, words: ws });
+    expect(o.script.segments.map((s) => s.type)).toEqual(["intro", "story"]);
+    expect(o.script.segments[0]!.narration.startsWith("Same eval")).toBe(true);
+    expect(o.timing.segments[0]!.start).toBe(0);
+    expect(o.timing.segments[1]!.start).toBe(4.6);
+    expect(new Set(o.words.map((w) => w.segment))).toEqual(new Set([0, 1]));
+    expect(planEpisode(o)[0]!.type).toBe("intro");
+    // Scripts without a cold open are left alone.
+    expect(openOnFrontPage({ script, timing, words })).toEqual({ script, timing, words });
   });
 });

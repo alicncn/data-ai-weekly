@@ -8,7 +8,7 @@ LENGTH
 The whole narration must be {MIN_WORDS}-{MAX_WORDS} words (the narrator speaks about {WPM} words per minute; the episode must stay under 10 minutes). This is a hard requirement. Cut background before you cut the takeaway.
 
 FORMAT, in this order (segment type: share of the words)
-1. cold-open (~4%): no greeting, no channel name. Open on the most interesting tension of the week in two to four sentences: a question, a surprising number, or a contrast. Make the viewer want the answer.
+1. cold-open (~4%): no greeting, no channel name. It is narrated over the newspaper front page that opens every episode, so it needs no visuals of its own. Open on the most interesting tension of the week in two to four sentences: a question, a surprising number, or a contrast. Make the viewer want the answer.
 2. intro (~6%): "This is Data and AI Weekly." then a quick tour of what's coming: one short phrase each for the three stories and the paper, in the order they appear, joined naturally ("AWS swaps Athena's engine, Qwen 4 fits on your laptop, …"). The screen shows the week's front page and lights up each story's clipping as you name it.
 3. story x3 (~15% each): the three biggest stories, usually the plan's top stories.
 4. brief x3-4 (~5% each): shorter news, one idea each.

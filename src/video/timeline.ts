@@ -264,3 +264,34 @@ export function frontPageItems(p: Pick<EpisodeProps, "script" | "sources">): Fro
     }];
   });
 }
+
+/**
+ * House rule: every episode opens on the newspaper front page. A cold open
+ * (the hook before the channel intro) is narrated over the front page too:
+ * the two segments become one intro scene. Script, timing and word times are
+ * merged together so everything after keeps lining up.
+ */
+export function openOnFrontPage<T extends Pick<EpisodeProps, "script" | "timing" | "words">>(p: T): T {
+  const [first, second] = p.script.segments;
+  if (first?.type !== "cold-open" || second?.type !== "intro") return p;
+  const merged = {
+    ...second,
+    narration: `${first.narration} ${second.narration}`,
+    beats: [...first.beats, ...second.beats],
+    terms: [...first.terms, ...second.terms],
+    references: [...new Set([...first.references, ...second.references])],
+    storyIds: [...new Set([...first.storyIds, ...second.storyIds])],
+    words: first.words + second.words,
+    estimatedSeconds: first.estimatedSeconds + second.estimatedSeconds,
+  };
+  const [t0, t1, ...rest] = p.timing.segments;
+  const timing = {
+    ...p.timing,
+    segments: [
+      { ...t1!, start: t0!.start, end: t1!.end, index: 1 },
+      ...rest.map((t, k) => ({ ...t, index: k + 2 })),
+    ],
+  };
+  const words = p.words.map((w) => ({ ...w, segment: Math.max(0, w.segment - 1) }));
+  return { ...p, script: { ...p.script, segments: [merged, ...p.script.segments.slice(2)] }, timing, words };
+}

@@ -41,6 +41,7 @@ entities:
   - { name: Anthropic, logo: "si:anthropic" }
   - { name: Claude, aliases: [Claude Code], logo: "si:claude" }
   - { name: Google, aliases: [Google Research, Google DeepMind, DeepMind], logo: "si:google" }
+  - { name: Google TimesFM, aliases: [TimesFM, TabFM, "TimesFM / TabFM"], logo: "same-as:Google" }
   - { name: Google Gemini, aliases: [Gemini, Gemini API], logo: "si:googlegemini" }
   - { name: Google BigQuery, aliases: [BigQuery], logo: "si:googlebigquery" }
   - { name: Qwen, aliases: [Qwen 4, Alibaba Qwen], logo: "si:qwen" }
