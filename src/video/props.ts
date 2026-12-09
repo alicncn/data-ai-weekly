@@ -5,7 +5,7 @@ import { capEmphasis } from "../script/variety.js";
 import type { NarrationTiming } from "../voice/narrate.js";
 import { estimateWordTimes } from "../voice/srt.js";
 import { LogoRegistry, lucideIcon } from "./logos.js";
-import type { EpisodeProps, LogoData, SegWord, SourceInfo } from "./timeline.js";
+import { openOnFrontPage, type EpisodeProps, type LogoData, type SegWord, type SourceInfo } from "./timeline.js";
 
 export interface LoadedEpisode { props: EpisodeProps; audioPath?: string; missingLogos: string[]; estimated: boolean }
 
@@ -28,7 +28,7 @@ export function loadEpisode(dir: string, dateRange?: string): LoadedEpisode {
   const parsed = Script.parse(JSON.parse(readFileSync(`${dir}/script.json`, "utf8")));
   // Terminal beats are off: their code can't be checked against the sources.
   // Older scripts get the same emphasis limits as new ones.
-  const script = { ...parsed, segments: capEmphasis(parsed.segments.map((s) => ({ ...s, beats: s.beats.filter((b) => b.kind !== "terminal") }))).segments };
+  const loaded = { ...parsed, segments: capEmphasis(parsed.segments.map((s) => ({ ...s, beats: s.beats.filter((b) => b.kind !== "terminal") }))).segments };
   const editorial = existsSync(`${dir}/editorial.json`) ? EditorialResult.parse(JSON.parse(readFileSync(`${dir}/editorial.json`, "utf8"))) : undefined;
 
   let timing: NarrationTiming, words: SegWord[], estimated = false;
@@ -36,14 +36,19 @@ export function loadEpisode(dir: string, dateRange?: string): LoadedEpisode {
     timing = JSON.parse(readFileSync(`${dir}/audio/timing.json`, "utf8")) as NarrationTiming;
     words = existsSync(`${dir}/audio/words.json`)
       ? (JSON.parse(readFileSync(`${dir}/audio/words.json`, "utf8")) as SegWord[])
-      : script.segments.flatMap((seg, i) => {
+      : loaded.segments.flatMap((seg, i) => {
           const t = timing.segments[i]!;
           return estimateWordTimes(seg.narration, t.end - t.start).map((w) => ({ segment: i, text: w.text, start: w.start + t.start, end: w.end + t.start }));
         });
   } else {
-    ({ timing, words } = estimatedTiming(script, script.wordsPerMinute));
+    ({ timing, words } = estimatedTiming(loaded, loaded.wordsPerMinute));
     estimated = true;
   }
+
+  // Every episode opens on the front page: a cold open is folded into the intro.
+  const opened = openOnFrontPage({ script: loaded, timing, words });
+  ({ timing, words } = opened);
+  const script = opened.script;
 
   const sources: Record<string, SourceInfo> = {};
   const addSource = (url: string, title: string, sourceName: string, publishedAt?: string, summary?: string) => {
