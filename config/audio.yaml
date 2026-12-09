@@ -1,0 +1,9 @@
+# Sound for the episode, mixed after the video is joined (no new render needed).
+# music: a file, or a folder whose first audio file (by name) is used. Empty = no music.
+music: media/music
+# Music loudness (LUFS) while nobody speaks; it ducks further under the voice (which sits at -14).
+musicLufs: -27
+duckRatio: 6
+# Sound effects (made in code: paper, marker, pop, whoosh, tick).
+sfx: true
+sfxDb: -16
